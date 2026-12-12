@@ -255,6 +255,34 @@ body.locked .app-head,body.locked .nav,body.locked .wrap.screen,body.locked .fab
   tr{page-break-inside:avoid}
   @page{size:A4;margin:12mm}
 }
+/* ===== ملف المريض وسجل الزيارات ===== */
+.pinfo{min-width:0}
+.pitem .nm,.hero h2{word-break:break-word}
+.visithead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 2px 8px}
+.visithead h2{font-size:15px;margin:0;font-weight:700}
+.vitem{background:#fff;border-radius:14px;box-shadow:var(--sh);padding:12px 13px;margin-bottom:10px}
+.vtop{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.vinfo{min-width:0}
+.vdate{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.vdiag{font-size:12.5px;color:#41595e;margin-top:2px;line-height:1.45;word-break:break-word}
+.vnums{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:#41595e;margin-top:8px}
+.vnums b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.vtbl{margin-top:8px}
+.vtbl table{font-size:12.5px}
+.vtbl th,.vtbl td{padding:6px 4px}
+.vbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.vbtns .btn{flex:1 1 auto;min-width:104px;white-space:nowrap}
+.qbtns .btn{white-space:nowrap}
+@media (max-width:379px){
+  .vbtns .btn{min-width:0;flex:1 1 46%}
+  .vnums{gap:9px;font-size:12px}
+  .sums{gap:6px}
+  .sum{padding:8px 5px}
+  .sum .vl{font-size:14px}
+}
+@media print{
+  .vitem{box-shadow:none;border:1px solid #ddd;break-inside:avoid}
+}
 </style>
 </head>
 <body>
@@ -338,22 +366,83 @@ var KEY='khaled_clinic_v1';
 var LBKEY='khaled_clinic_lastbackup';
 var LOCKKEY='khaled_clinic_lock';
 var PREKEY='khaled_clinic_prerestore';
-var APPVER='2.0';
+var APPVER='3.0';
 var TOOTH='<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" d="M50 12c-13.8 0-25 7.6-25 20.5 0 6.6 2.7 11.9 4.9 17.2 2.4 5.7 3.4 11.6 4.3 17.9.7 4.8 1.6 12.4 5.4 12.4 4.4 0 3.1-13.5 10.4-13.5s6 13.5 10.4 13.5c3.8 0 4.7-7.6 5.4-12.4.9-6.3 1.9-12.2 4.3-17.9C74.3 44.4 77 39.1 77 32.5 77 19.6 63.8 12 50 12z"/></svg>';
 var MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-var db={v:1,patients:[]};
+var db={v:3,patients:[]};
 var state={q:'',snooze:false};
 
 /* ---------- storage ---------- */
+function isArr(x){return Object.prototype.toString.call(x)==='[object Array]';}
 function load(){
+  var wasOld=false;
   try{
     var raw=localStorage.getItem(KEY);
-    if(raw){var d=JSON.parse(raw); if(d&&Object.prototype.toString.call(d.patients)==='[object Array]'){db=d;}}
+    if(raw){
+      var d=JSON.parse(raw);
+      if(d&&isArr(d.patients)){
+        wasOld=(d.v!==3||!hasVisits(d));
+        db=migrate(d);
+      }
+    }
   }catch(e){}
-  db.patients.forEach(function(p){if(!p.payments)p.payments=[];});
+  /* بعد ترحيل نسخة قديمة يُحفظ الشكل الجديد مباشرة، حتى لو أُغلق التطبيق فورًا */
+  if(wasOld)save();
+}
+function hasVisits(d){
+  for(var i=0;i<d.patients.length;i++){
+    if(d.patients[i]&&isArr(d.patients[i].visits))return true;
+  }
+  return false;
 }
 function save(){ try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){alert('تعذّر الحفظ على هذا الجهاز: '+e.message);} }
 function lastBackup(){ try{return localStorage.getItem(LBKEY)||'';}catch(e){return '';} }
+
+/* ---------- ترحيل النسخة القديمة ----------
+   في النسخة القديمة كان المريض نفسه زيارة واحدة: اسم + تاريخ + تشخيص + مبلغ + دفعات.
+   الترحيل ينشئ لكل مريض ملفًا فيه زيارة أولى تحمل بياناته كما هي،
+   بلا فقد أي مبلغ أو تاريخ أو دفعة. ويعمل مرة واحدة عند الفتح، وآمن لو تكرر. */
+function migrate(d){
+  var out=[];
+  d.patients.forEach(function(p){
+    if(!p||typeof p!=='object')return;
+    if(!p.id)p.id=uid('p_');
+    if(!p.name)p.name='';
+    if(!isArr(p.visits)){
+      p.visits=[{
+        id:uid('v_'),
+        date:p.visitDate||(p.createdAt?String(p.createdAt).slice(0,10):todayISO()),
+        diagnosis:p.diagnosis||'',
+        total:num(p.total),
+        createdAt:p.createdAt||nowISO(),
+        payments:isArr(p.payments)?p.payments:[]
+      }];
+    }else if(isArr(p.payments)&&p.payments.length){
+      /* حالة نادرة: ملف فيه زيارات ودفعات معلّقة خارجها — تُضاف لأقدم زيارة بدل ضياعها */
+      var sv=p.visits.slice().sort(function(a,b){return String((a&&a.date)||'').localeCompare(String((b&&b.date)||''));});
+      if(sv.length)sv[0].payments=(isArr(sv[0].payments)?sv[0].payments:[]).concat(p.payments);
+      else p.visits.push({id:uid('v_'),date:todayISO(),diagnosis:'',total:0,createdAt:nowISO(),payments:p.payments});
+    }
+    p.visits=p.visits.filter(function(v){return v&&typeof v==='object';});
+    p.visits.forEach(function(v){
+      if(!v.id)v.id=uid('v_');
+      if(!v.date)v.date=todayISO();
+      v.diagnosis=v.diagnosis||'';
+      v.total=num(v.total);
+      if(!v.createdAt)v.createdAt=nowISO();
+      v.payments=isArr(v.payments)?v.payments.filter(function(x){return x&&typeof x==='object';}):[];
+      v.payments.forEach(function(x){
+        if(!x.id)x.id=uid('pay_');
+        x.amount=num(x.amount);
+        if(!x.date)x.date=v.date;
+        x.note=x.note||'';
+      });
+    });
+    delete p.payments; delete p.visitDate; delete p.diagnosis; delete p.total;
+    out.push(p);
+  });
+  return {v:3,patients:out};
+}
 
 /* ---------- helpers ---------- */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -366,11 +455,8 @@ function nowISO(){return new Date().toISOString();}
 function thisMonth(){return todayISO().slice(0,7);}
 function monthLabel(m){var p=String(m||'').split('-');if(p.length<2)return m;return MONTHS[(+p[1])-1]+' '+p[0];}
 function uid(pre){return pre+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
-function paidOf(p){return (p.payments||[]).reduce(function(s,x){return s+num(x.amount);},0);}
-function remOf(p){return Math.round((num(p.total)-paidOf(p))*100)/100;}
-function paySorted(p){return (p.payments||[]).slice().sort(function(a,b){return String(a.date||'').localeCompare(String(b.date||''))||String(a.createdAt||'').localeCompare(String(b.createdAt||''));});}
 function findPatient(id){for(var i=0;i<db.patients.length;i++){if(db.patients[i].id===id)return db.patients[i];}return null;}
-function byNewest(a,b){return String(b.visitDate||'').localeCompare(String(a.visitDate||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||''));}
+function findVisit(p,vid){var vs=visitsOf(p);for(var i=0;i<vs.length;i++){if(vs[i].id===vid)return vs[i];}return null;}
 function waLink(phone){
   var digits=String(phone||'').replace(/[^\d]/g,'');
   if(!digits)return '';
@@ -382,6 +468,40 @@ function telLink(phone){var d=String(phone||'').replace(/[^\d+]/g,'');return d?'
 function printHead(sub){
   return '<div class="phead"><div class="pmk">'+TOOTH+'</div><div><div class="pnm">'+esc(BRAND.name)+' — '+esc(BRAND.role)+'</div>'+(BRAND.dedication?'<div class="pcr">'+esc(BRAND.dedication)+'</div>':'')+'</div></div>'+
   (sub?'<div class="psub">'+esc(sub)+'</div>':'');
+}
+var IC_PHONE='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16.9v2.6a1.8 1.8 0 0 1-2 1.8 17.6 17.6 0 0 1-7.7-2.7 17.3 17.3 0 0 1-5.3-5.3A17.6 17.6 0 0 1 3.3 5.6 1.8 1.8 0 0 1 5.1 3.6h2.6a1.8 1.8 0 0 1 1.8 1.5c.1.9.4 1.7.7 2.5a1.8 1.8 0 0 1-.4 1.9L8.7 10.6a14 14 0 0 0 5.3 5.3l1.1-1.1a1.8 1.8 0 0 1 1.9-.4c.8.3 1.6.6 2.5.7a1.8 1.8 0 0 1 1.5 1.8z"/></svg>';
+var IC_WA='<svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 1.8a8.2 8.2 0 0 1 0 16.4 8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 0 1 12 3.8zm-2.9 3.4c-.2 0-.4 0-.6.3-.2.2-.7.7-.7 1.6s.7 1.9.8 2c.1.1 1.4 2.2 3.4 3 .5.2 1 .4 1.3.5.5.2 1 .1 1.4.1.4-.1 1.2-.5 1.4-1 .2-.5.2-.9.1-1l-.6-.3-1.2-.6c-.2-.1-.3-.1-.5.1l-.6.8c-.1.1-.2.2-.4.1a6.7 6.7 0 0 1-2-1.2 7.4 7.4 0 0 1-1.3-1.7c-.1-.2 0-.3.1-.4l.4-.5c.1-.2.1-.3.2-.4 0-.2 0-.3-.1-.4l-.6-1.4c-.2-.4-.3-.4-.5-.4z"/></svg>';
+var IC_RECEIPT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h5"/></svg>';
+var IC_TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V5h5v2M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
+
+/* ---------- زيارات المريض ---------- */
+function visitsOf(p){return (p&&isArr(p.visits))?p.visits:[];}
+function paysOf(v){return (v&&isArr(v.payments))?v.payments:[];}
+function paidVisit(v){return paysOf(v).reduce(function(s,x){return s+num(x.amount);},0);}
+function remVisit(v){return Math.round((num(v.total)-paidVisit(v))*100)/100;}
+function sumVisits(p,f){return visitsOf(p).reduce(function(s,v){return s+f(v);},0);}
+function totalOf(p){return sumVisits(p,function(v){return num(v.total);});}
+function paidOf(p){return sumVisits(p,paidVisit);}
+function remOf(p){return Math.round((totalOf(p)-paidOf(p))*100)/100;}
+function visitCount(p){return visitsOf(p).length;}
+function paysSorted(v){
+  return paysOf(v).slice().sort(function(a,b){return String(a.date||'').localeCompare(String(b.date||''))||String(a.createdAt||'').localeCompare(String(b.createdAt||''));});
+}
+/* الزيارات من الأحدث إلى الأقدم */
+function sortedVisits(p){
+  return visitsOf(p).slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||''));});
+}
+function lastVisit(p){return sortedVisits(p)[0]||null;}
+function lastVisitDate(p){var v=lastVisit(p);return v?String(v.date||''):'';}
+function byNewest(a,b){
+  var la=lastVisitDate(a)||String(a.createdAt||'').slice(0,10);
+  var lb=lastVisitDate(b)||String(b.createdAt||'').slice(0,10);
+  return lb.localeCompare(la)||String(b.createdAt||'').localeCompare(String(a.createdAt||''));
+}
+function allVisits(){
+  var rows=[];
+  db.patients.forEach(function(p){visitsOf(p).forEach(function(v){rows.push({p:p,v:v});});});
+  return rows;
 }
 
 /* ---------- router ---------- */
@@ -396,12 +516,18 @@ function qs(query,k){var m=new RegExp('(?:^|&)'+k+'=([^&]*)').exec(query||'');re
 function render(){
   if(isLocked())return;
   var r=parse(), p=r.parts, app=document.getElementById('app');
-  var tab='/'; if(p[0]==='due')tab='/due'; else if(p[0]==='reports'||p[0]==='report'||p[0]==='receipt')tab='/reports'; else if(p[0]==='backup')tab='/backup';
+  var tab='/';
+  if(p[0]==='due')tab='/due';
+  else if(p[0]==='reports'||p[0]==='report'||p[0]==='receipt')tab='/reports';
+  else if(p[0]==='backup')tab='/backup';
   document.querySelectorAll('#nav a').forEach(function(a){a.classList.toggle('on',a.getAttribute('data-tab')===tab);});
   if(p.length===0){app.innerHTML=viewList();}
   else if(p[0]==='new'){app.innerHTML=viewForm(null);}
   else if(p[0]==='edit'){app.innerHTML=viewForm(p[1]);}
+  else if(p[0]==='patient'&&p[2]==='visit'&&p[3]==='new'){app.innerHTML=viewVisitForm(p[1],null);}
   else if(p[0]==='patient'){app.innerHTML=viewPatient(p[1]);}
+  else if(p[0]==='visit'){app.innerHTML=viewVisitForm(p[1],p[2]);}
+  else if(p[0]==='pay'){app.innerHTML=viewPay(p[1],p[2]);}
   else if(p[0]==='due'){app.innerHTML=viewDue();}
   else if(p[0]==='reports'){app.innerHTML=viewReports();}
   else if(p[0]==='report'&&p[1]==='month'){app.innerHTML=viewMonthReport(qs(r.query,'m')||thisMonth());}
@@ -412,20 +538,28 @@ function render(){
   window.scrollTo(0,0);
   if(p.length===0){var q=document.getElementById('q'); if(q){q.value=state.q;}}
 }
+function notFound(msg){return '<div class="empty">'+esc(msg||'لم يتم العثور على هذا السجل.')+'</div>';}
 
 /* ---------- views: list ---------- */
 function pillFor(p){
-  var rem=remOf(p), paid=paidOf(p);
+  var rem=remOf(p), paid=paidOf(p), n=visitCount(p);
+  if(!n)return '<span class="pill">لا زيارات</span>';
   if(rem<=0.009)return '<span class="pill ok">مسدد بالكامل</span>';
   if(paid>0)return '<span class="pill part">باقي '+money0(rem)+'</span>';
   return '<span class="pill due">لم يُسدَّد</span>';
 }
+function pillVisit(v){
+  var rem=remVisit(v), paid=paidVisit(v);
+  if(rem<=0.009)return '<span class="pill ok">مسددة</span>';
+  if(paid>0)return '<span class="pill part">باقي '+money0(rem)+'</span>';
+  return '<span class="pill due">لم تُسدَّد</span>';
+}
 function patientCard(p){
-  var rem=remOf(p),paid=paidOf(p);
+  var rem=remOf(p), n=visitCount(p), lv=lastVisit(p);
   return '<a class="pitem" href="#/patient/'+esc(p.id)+'">'+
-    '<div class="between"><div><div class="nm">'+esc(p.name)+'</div>'+
-    '<div class="meta">زيارة '+fmtDate(p.visitDate)+(p.phone?' · '+esc(p.phone):'')+'</div></div>'+pillFor(p)+'</div>'+
-    '<div class="nums"><span>الإجمالي <b>'+money0(p.total)+'</b></span><span>المدفوع <b>'+money0(paid)+'</b></span><span>المتبقي <b>'+money0(rem)+'</b></span></div>'+
+    '<div class="between"><div class="pinfo"><div class="nm">'+esc(p.name)+'</div>'+
+    '<div class="meta">'+(lv?'آخر زيارة '+fmtDate(lv.date):'لا زيارات بعد')+(p.phone?' · '+esc(p.phone):'')+'</div></div>'+pillFor(p)+'</div>'+
+    '<div class="nums"><span>الزيارات <b>'+n+'</b></span><span>المتبقي <b>'+money0(rem)+'</b></span><span>الإجمالي <b>'+money0(totalOf(p))+'</b></span></div>'+
     '</a>';
 }
 function listBody(){
@@ -433,12 +567,11 @@ function listBody(){
   var list=db.patients.slice().sort(byNewest);
   if(q)list=list.filter(function(p){return String(p.name||'').toLowerCase().indexOf(q)>=0||String(p.phone||'').indexOf(q)>=0;});
   if(!db.patients.length)return '<div class="empty">لا يوجد مرضى بعد.<br>اضغط «مريض جديد» لتسجيل أول مريض.</div>';
-  if(!list.length)return '<div class="empty">لا يوجد مريض بهذا الاسم.</div>';
+  if(!list.length)return '<div class="empty">لا يوجد مريض بهذا الاسم أو الرقم.</div>';
   return '<div class="plist">'+list.map(patientCard).join('')+'</div>';
 }
 function viewList(){
   var due=db.patients.reduce(function(s,p){return s+Math.max(0,remOf(p));},0);
-  var nDue=db.patients.filter(function(p){return remOf(p)>0.009;}).length;
   var h='';
   h+=reminderBanner();
   h+='<div class="statrow">'+
@@ -460,111 +593,182 @@ function viewDue(){
   if(!list.length)return h+'<div class="empty">لا يوجد أي مريض عليه مبلغ متبقٍّ. 👍</div>';
   h+='<div class="card" style="padding:12px 14px"><div class="between"><span class="muted small">'+list.length+' مريض</span><span class="amt">'+money(sum)+'</span></div></div>';
   h+='<div class="plist">'+list.map(function(p){
-      var wa=waLink(p.phone),tel=telLink(p.phone);
+      var wa=waLink(p.phone),tel=telLink(p.phone),lv=lastVisit(p);
       return '<div class="pitem"><a href="#/patient/'+esc(p.id)+'" style="text-decoration:none;color:inherit;display:block">'+
-        '<div class="between"><div><div class="nm">'+esc(p.name)+'</div><div class="meta">زيارة '+fmtDate(p.visitDate)+(p.phone?' · '+esc(p.phone):'')+'</div></div>'+
+        '<div class="between"><div class="pinfo"><div class="nm">'+esc(p.name)+'</div><div class="meta">'+(lv?'آخر زيارة '+fmtDate(lv.date):'لا زيارات')+' · '+visitCount(p)+' زيارة'+(p.phone?' · '+esc(p.phone):'')+'</div></div>'+
         '<span class="pill part">باقي '+money0(remOf(p))+'</span></div></a>'+
         '<div class="qbtns">'+
-        (tel?'<a class="btn sm ghost" href="'+esc(tel)+'"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16.9v2.6a1.8 1.8 0 0 1-2 1.8 17.6 17.6 0 0 1-7.7-2.7 17.3 17.3 0 0 1-5.3-5.3A17.6 17.6 0 0 1 3.3 5.6 1.8 1.8 0 0 1 5.1 3.6h2.6a1.8 1.8 0 0 1 1.8 1.5c.1.9.4 1.7.7 2.5a1.8 1.8 0 0 1-.4 1.9L8.7 10.6a14 14 0 0 0 5.3 5.3l1.1-1.1a1.8 1.8 0 0 1 1.9-.4c.8.3 1.6.6 2.5.7a1.8 1.8 0 0 1 1.5 1.8z"/></svg>اتصال</a>':'')+
-        (wa?'<a class="btn sm" href="'+esc(wa)+'"><svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 1.8a8.2 8.2 0 0 1 0 16.4 8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 0 1 12 3.8zm-2.9 3.4c-.2 0-.4 0-.6.3-.2.2-.7.7-.7 1.6s.7 1.9.8 2c.1.1 1.4 2.2 3.4 3 .5.2 1 .4 1.3.5.5.2 1 .1 1.4.1.4-.1 1.2-.5 1.4-1 .2-.5.2-.9.1-1l-.6-.3-1.2-.6c-.2-.1-.3-.1-.5.1l-.6.8c-.1.1-.2.2-.4.1a6.7 6.7 0 0 1-2-1.2 7.4 7.4 0 0 1-1.3-1.7c-.1-.2 0-.3.1-.4l.4-.5c.1-.2.1-.3.2-.4 0-.2 0-.3-.1-.4l-.6-1.4c-.2-.4-.3-.4-.5-.4z"/></svg>واتساب</a>':'')+
+        (tel?'<a class="btn sm ghost" href="'+esc(tel)+'">'+IC_PHONE+'اتصال</a>':'')+
+        (wa?'<a class="btn sm" href="'+esc(wa)+'">'+IC_WA+'واتساب</a>':'')+
         '</div></div>';
     }).join('')+'</div>';
   return h;
 }
 
-/* ---------- views: patient ---------- */
+/* ---------- views: patient file ---------- */
+function visitCard(p,v){
+  var paid=paidVisit(v), rem=remVisit(v), pays=paysSorted(v);
+  var h='<div class="vitem">'+
+    '<div class="vtop"><div class="vinfo"><div class="vdate">'+fmtDate(v.date)+'</div>'+
+    (v.diagnosis?'<div class="vdiag">'+esc(v.diagnosis)+'</div>':'<div class="vdiag muted">بدون تشخيص مسجّل</div>')+'</div>'+
+    pillVisit(v)+'</div>'+
+    '<div class="vnums"><span>المبلغ <b>'+money0(v.total)+'</b></span><span>المدفوع <b>'+money0(paid)+'</b></span><span>المتبقي <b>'+money0(rem)+'</b></span></div>';
+  if(pays.length){
+    var run=0;
+    h+='<div class="vtbl tbl-wrap"><table><thead><tr><th>الدفعة</th><th class="num">المبلغ</th><th class="num">المتبقي</th><th></th></tr></thead><tbody>';
+    pays.forEach(function(x){
+      run+=num(x.amount);
+      h+='<tr><td>'+fmtDate(x.date)+(x.note?'<div class="tiny muted">'+esc(x.note)+'</div>':'')+'</td>'+
+         '<td class="num">'+money0(x.amount)+'</td>'+
+         '<td class="num">'+money0(num(v.total)-run)+'</td>'+
+         '<td class="num no-print" style="white-space:nowrap">'+
+           '<a class="iconbtn" href="#/receipt/'+esc(p.id)+'/'+esc(x.id)+'" aria-label="إيصال">'+IC_RECEIPT+'</a>'+
+           '<button class="iconbtn del" data-act="del-payment" data-id="'+esc(p.id)+'" data-vid="'+esc(v.id)+'" data-pid="'+esc(x.id)+'" aria-label="حذف الدفعة">'+IC_TRASH+'</button>'+
+         '</td></tr>';
+    });
+    h+='</tbody></table></div>';
+  }
+  h+='<div class="vbtns no-print">'+
+     (rem>0.009?'<a class="btn sm primary" href="#/pay/'+esc(p.id)+'/'+esc(v.id)+'">تسجيل دفعة</a>':'')+
+     '<a class="btn sm ghost" href="#/visit/'+esc(p.id)+'/'+esc(v.id)+'">تعديل الزيارة</a>'+
+     '<button class="btn sm danger" data-act="del-visit" data-id="'+esc(p.id)+'" data-vid="'+esc(v.id)+'">حذف الزيارة</button>'+
+     '</div></div>';
+  return h;
+}
 function viewPatient(id){
   var p=findPatient(id);
-  if(!p)return '<div class="empty">لم يتم العثور على هذا المريض.</div>';
-  var paid=paidOf(p), rem=remOf(p), tel=telLink(p.phone), wa=waLink(p.phone);
-  var pays=paySorted(p), run=0;
-  var h='<div class="hero"><div class="between" style="align-items:flex-start"><div><h2>'+esc(p.name)+'</h2>'+
-    '<div class="kv"><b>الزيارة</b><span>'+fmtDate(p.visitDate)+'</span></div>'+
+  if(!p)return notFound('لم يتم العثور على هذا المريض.');
+  var paid=paidOf(p), rem=remOf(p), total=totalOf(p), n=visitCount(p), lv=lastVisit(p);
+  var tel=telLink(p.phone), wa=waLink(p.phone);
+  var h='<div class="hero"><div class="between" style="align-items:flex-start"><div class="pinfo"><h2>'+esc(p.name)+'</h2>'+
     (p.phone?'<div class="kv"><b>الموبايل</b><span class="money">'+esc(p.phone)+'</span></div>':'')+
-    (p.diagnosis?'<div class="kv"><b>التشخيص</b><span>'+esc(p.diagnosis)+'</span></div>':'')+
+    '<div class="kv"><b>الزيارات</b><span>'+n+(lv?' — آخر زيارة '+fmtDate(lv.date):'')+'</span></div>'+
     '</div>'+pillFor(p)+'</div>'+
     '<div class="sums">'+
-    '<div class="sum"><div class="lb">الإجمالي</div><div class="vl money">'+money0(p.total)+'</div></div>'+
+    '<div class="sum"><div class="lb">الإجمالي</div><div class="vl money">'+money0(total)+'</div></div>'+
     '<div class="sum paid"><div class="lb">المدفوع</div><div class="vl money">'+money0(paid)+'</div></div>'+
     '<div class="sum due"><div class="lb">المتبقي</div><div class="vl money">'+money0(rem)+'</div></div>'+
     '</div>'+
-    ((tel||wa)?'<div class="qbtns">'+
-      (tel?'<a class="btn sm ghost" href="'+esc(tel)+'"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16.9v2.6a1.8 1.8 0 0 1-2 1.8 17.6 17.6 0 0 1-7.7-2.7 17.3 17.3 0 0 1-5.3-5.3A17.6 17.6 0 0 1 3.3 5.6 1.8 1.8 0 0 1 5.1 3.6h2.6a1.8 1.8 0 0 1 1.8 1.5c.1.9.4 1.7.7 2.5a1.8 1.8 0 0 1-.4 1.9L8.7 10.6a14 14 0 0 0 5.3 5.3l1.1-1.1a1.8 1.8 0 0 1 1.9-.4c.8.3 1.6.6 2.5.7a1.8 1.8 0 0 1 1.5 1.8z"/></svg>اتصال</a>':'')+
-      (wa?'<a class="btn sm" href="'+esc(wa)+'"><svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 1.8a8.2 8.2 0 0 1 0 16.4 8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 0 1 12 3.8z"/></svg>واتساب</a>':'')+
+    '<a class="btn primary wide" style="margin-top:11px" href="#/patient/'+esc(p.id)+'/visit/new">'+
+      '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>زيارة جديدة</a>'+
+    '<div class="qbtns">'+
+      (tel?'<a class="btn sm ghost" href="'+esc(tel)+'">'+IC_PHONE+'اتصال</a>':'')+
+      (wa?'<a class="btn sm" href="'+esc(wa)+'">'+IC_WA+'واتساب</a>':'')+
       '<a class="btn sm ghost" href="#/report/patient/'+esc(p.id)+'">تقرير المريض</a>'+
-      '</div>':'<div class="qbtns"><a class="btn sm ghost" href="#/report/patient/'+esc(p.id)+'">تقرير المريض</a></div>')+
+    '</div>'+
     '</div>';
-  h+='<div class="card no-print"><h2>تسجيل دفعة</h2>'+
-    (rem>0.009?
-    '<form data-form="pay" data-id="'+esc(p.id)+'">'+
-      '<div class="row" style="gap:8px;align-items:flex-start">'+
-        '<div class="field" style="flex:1"><label>المبلغ (ج.م)</label><input name="amount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0" required></div>'+
-        '<div class="field" style="flex:1"><label>التاريخ</label><input name="date" type="date" value="'+todayISO()+'" required></div>'+
-      '</div>'+
-      '<div class="field"><label>ملاحظة (اختياري)</label><input name="note" type="text" placeholder="مثال: دفعة أولى"></div>'+
-      '<button class="btn primary wide" type="submit">إضافة الدفعة</button>'+
-      '<button type="button" class="btn ghost wide" style="margin-top:8px" data-act="fill-rem" data-id="'+esc(p.id)+'">سداد كامل المتبقي ('+money0(rem)+' ج.م)</button>'+
-    '</form>'
-    :'<div class="muted small">تم سداد كامل المبلغ. لا يوجد متبقٍّ على هذا المريض.</div>')+
-    '</div>';
-  h+='<div class="card"><h2>سجل المدفوعات</h2>';
-  if(!pays.length){h+='<div class="muted small">لا توجد مدفوعات بعد.</div>';}
-  else{
-    h+='<div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th class="num">الدفعة</th><th class="num">المتبقي بعدها</th><th></th></tr></thead><tbody>';
-    pays.forEach(function(x){
-      run+=num(x.amount);
-      var after=Math.round((num(p.total)-run)*100)/100;
-      h+='<tr><td>'+fmtDate(x.date)+(x.note?'<div class="tiny muted">'+esc(x.note)+'</div>':'')+'</td>'+
-         '<td class="num">'+money0(x.amount)+'</td>'+
-         '<td class="num">'+money0(after)+'</td>'+
-         '<td class="num no-print" style="white-space:nowrap"><a class="iconbtn" href="#/receipt/'+esc(p.id)+'/'+esc(x.id)+'" aria-label="إيصال"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h5"/></svg></a>'+
-         '<button class="iconbtn del" data-act="del-payment" data-id="'+esc(p.id)+'" data-pid="'+esc(x.id)+'" aria-label="حذف الدفعة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V5h5v2M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg></button></td></tr>';
-    });
-    h+='</tbody><tfoot><tr><th>الإجمالي</th><th class="num">'+money0(paid)+'</th><th class="num">'+money0(rem)+'</th><th class="no-print"></th></tr></tfoot></table></div>';
-  }
-  h+='</div>';
+  h+='<div class="visithead"><h2>سجل الزيارات</h2><span class="muted small">'+n+' زيارة</span></div>';
+  if(!n)h+='<div class="empty">لا توجد زيارات بعد.<br>اضغط «زيارة جديدة» لتسجيل أول زيارة.</div>';
+  else h+=sortedVisits(p).map(function(v){return visitCard(p,v);}).join('');
   h+='<div class="row no-print" style="gap:8px;margin-bottom:16px">'+
-     '<a class="btn ghost" style="flex:1" href="#/edit/'+esc(p.id)+'">تعديل البيانات</a>'+
+     '<a class="btn ghost" style="flex:1" href="#/edit/'+esc(p.id)+'">تعديل بيانات المريض</a>'+
      '<button class="btn danger" data-act="del-patient" data-id="'+esc(p.id)+'">حذف المريض</button></div>';
   return h;
 }
 
-/* ---------- views: form ---------- */
+/* ---------- views: patient form (جديد / تعديل البيانات) ---------- */
 function viewForm(id){
   var p=id?findPatient(id):null;
-  var v={name:'',visitDate:todayISO(),phone:'',diagnosis:'',total:''};
-  if(p){v={name:p.name||'',visitDate:p.visitDate||todayISO(),phone:p.phone||'',diagnosis:p.diagnosis||'',total:p.total==null?'':p.total};}
-  return '<h2 class="vtitle">'+(p?'تعديل بيانات المريض':'مريض جديد')+'</h2>'+
-    '<form class="card" data-form="patient" data-id="'+(p?esc(p.id):'')+'">'+
-    '<div class="field"><label>اسم المريض *</label><input name="name" type="text" value="'+esc(v.name)+'" required autocomplete="off"></div>'+
-    '<div class="field"><label>تاريخ الزيارة *</label><input name="visitDate" type="date" value="'+esc(v.visitDate)+'" required></div>'+
-    '<div class="field"><label>رقم الموبايل</label><input name="phone" type="tel" inputmode="tel" value="'+esc(v.phone)+'" placeholder="01xxxxxxxxx" autocomplete="off"></div>'+
-    '<div class="field"><label>التشخيص / العمل المطلوب</label><textarea name="diagnosis" placeholder="مثال: حشو ضرس علوي أيمن + تنظيف">'+esc(v.diagnosis)+'</textarea></div>'+
-    '<div class="field"><label>الحساب الإجمالي (ج.م) *</label><input name="total" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(v.total)+'" placeholder="0" required></div>'+
+  if(id&&!p)return notFound('لم يتم العثور على هذا المريض.');
+  if(p){
+    return '<div class="no-print" style="margin-bottom:10px"><a class="btn ghost sm" href="#/patient/'+esc(p.id)+'">رجوع لملف المريض</a></div>'+
+      '<h2 class="vtitle">تعديل بيانات المريض</h2>'+
+      '<form class="card" data-form="patient" data-id="'+esc(p.id)+'">'+
+      '<div class="field"><label>اسم المريض *</label><input name="name" type="text" value="'+esc(p.name)+'" required autocomplete="off"></div>'+
+      '<div class="field"><label>رقم الموبايل</label><input name="phone" type="tel" inputmode="tel" value="'+esc(p.phone)+'" placeholder="01xxxxxxxxx" autocomplete="off"></div>'+
+      '<div class="tiny muted" style="margin:-2px 0 10px">الزيارات وتواريخها ومبالغها لا تتأثر بتعديل الاسم أو الرقم.</div>'+
+      '<div class="row" style="gap:8px;margin-top:4px">'+
+      '<button class="btn primary" style="flex:1" type="submit">حفظ</button>'+
+      '<a class="btn ghost" href="#/patient/'+esc(p.id)+'">إلغاء</a></div>'+
+      '</form>';
+  }
+  return '<h2 class="vtitle">مريض جديد</h2>'+
+    '<form class="card" data-form="patient" data-id="">'+
+    '<div class="field"><label>اسم المريض *</label><input name="name" type="text" value="" required autocomplete="off"></div>'+
+    '<div class="field"><label>تاريخ الزيارة *</label><input name="visitDate" type="date" value="'+todayISO()+'" required></div>'+
+    '<div class="field"><label>رقم الموبايل</label><input name="phone" type="tel" inputmode="tel" value="" placeholder="01xxxxxxxxx" autocomplete="off"></div>'+
+    '<div class="field"><label>التشخيص / العمل المطلوب</label><textarea name="diagnosis" placeholder="مثال: حشو ضرس علوي أيمن + تنظيف"></textarea></div>'+
+    '<div class="field"><label>الحساب الإجمالي (ج.م) *</label><input name="total" type="number" inputmode="decimal" step="0.01" min="0" value="" placeholder="0" required></div>'+
+    '<div class="tiny muted" style="margin:-2px 0 10px">تُسجَّل هذه الزيارة الأولى في ملف المريض، وبعدها تضيف زيارات جديدة من ملفه بضغطة واحدة.</div>'+
     '<div class="row" style="gap:8px;margin-top:4px">'+
     '<button class="btn primary" style="flex:1" type="submit">حفظ</button>'+
-    '<a class="btn ghost" href="'+(p?'#/patient/'+esc(p.id):'#/')+'">إلغاء</a></div>'+
+    '<a class="btn ghost" href="#/">إلغاء</a></div>'+
     '</form>';
+}
+
+/* ---------- views: visit form (جديدة / تعديل) ---------- */
+function viewVisitForm(pid,vid){
+  var p=findPatient(pid);
+  if(!p)return notFound('لم يتم العثور على هذا المريض.');
+  var v=vid?findVisit(p,vid):null;
+  if(vid&&!v)return notFound('لم يتم العثور على هذه الزيارة.');
+  var vals={date:v?v.date:todayISO(),diagnosis:v?v.diagnosis:'',total:v?v.total:''};
+  return '<div class="no-print" style="margin-bottom:10px"><a class="btn ghost sm" href="#/patient/'+esc(p.id)+'">رجوع لملف المريض</a></div>'+
+    '<h2 class="vtitle">'+(v?'تعديل زيارة':'زيارة جديدة')+'</h2>'+
+    '<div class="card" style="padding:11px 13px"><div class="kv" style="margin:0"><b>المريض</b><span>'+esc(p.name)+(p.phone?' · '+esc(p.phone):'')+'</span></div>'+
+    '<div class="tiny muted" style="margin-top:4px">بيانات المريض محفوظة، لا تحتاج كتابتها مرة أخرى.</div></div>'+
+    '<form class="card" data-form="visit" data-id="'+esc(p.id)+'" data-vid="'+(v?esc(v.id):'')+'">'+
+    '<div class="field"><label>تاريخ الزيارة *</label><input name="date" type="date" value="'+esc(vals.date)+'" required></div>'+
+    '<div class="field"><label>التشخيص / العمل المطلوب</label><textarea name="diagnosis" placeholder="مثال: حشو ضرس علوي أيمن">'+esc(vals.diagnosis)+'</textarea></div>'+
+    '<div class="field"><label>المبلغ (ج.م) *</label><input name="total" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(vals.total)+'" placeholder="0" required></div>'+
+    (v?'':'<div class="field"><label>المدفوع الآن (اختياري)</label><input name="paid" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0"><div class="hint">يُسجَّل دفعة على هذه الزيارة. اتركه فارغًا إن لم يدفع شيئًا.</div></div>')+
+    '<div class="row" style="gap:8px;margin-top:4px">'+
+    '<button class="btn primary" style="flex:1" type="submit">حفظ الزيارة</button>'+
+    '<a class="btn ghost" href="#/patient/'+esc(p.id)+'">إلغاء</a></div>'+
+    '</form>';
+}
+
+/* ---------- views: payment form ---------- */
+function viewPay(pid,vid){
+  var p=findPatient(pid);
+  if(!p)return notFound('لم يتم العثور على هذا المريض.');
+  var v=findVisit(p,vid);
+  if(!v)return notFound('لم يتم العثور على هذه الزيارة.');
+  var rem=remVisit(v);
+  var h='<div class="no-print" style="margin-bottom:10px"><a class="btn ghost sm" href="#/patient/'+esc(p.id)+'">رجوع لملف المريض</a></div>'+
+    '<h2 class="vtitle">تسجيل دفعة</h2>'+
+    '<div class="card"><div class="kv"><b>المريض</b><span>'+esc(p.name)+'</span></div>'+
+    '<div class="kv"><b>الزيارة</b><span>'+fmtDate(v.date)+(v.diagnosis?' — '+esc(v.diagnosis):'')+'</span></div>'+
+    '<div class="kv"><b>المتبقي</b><span class="amt">'+money(rem)+'</span></div></div>';
+  if(rem<=0.009){
+    h+='<div class="card"><div class="muted small">هذه الزيارة مسددة بالكامل. لا يوجد متبقٍّ عليها.</div></div>';
+    return h;
+  }
+  h+='<form class="card" data-form="pay" data-id="'+esc(p.id)+'" data-vid="'+esc(v.id)+'">'+
+    '<div class="row" style="gap:8px;align-items:flex-start">'+
+    '<div class="field" style="flex:1"><label>المبلغ (ج.م)</label><input name="amount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0" required></div>'+
+    '<div class="field" style="flex:1"><label>التاريخ</label><input name="date" type="date" value="'+todayISO()+'" required></div>'+
+    '</div>'+
+    '<div class="field"><label>ملاحظة (اختياري)</label><input name="note" type="text" placeholder="مثال: دفعة أولى"></div>'+
+    '<button class="btn primary wide" type="submit">إضافة الدفعة</button>'+
+    '<button type="button" class="btn ghost wide" style="margin-top:8px" data-act="fill-rem" data-id="'+esc(p.id)+'" data-vid="'+esc(v.id)+'">سداد كامل المتبقي ('+money0(rem)+' ج.م)</button>'+
+    '</form>';
+  return h;
 }
 
 /* ---------- views: reports ---------- */
 function monthRows(m){
-  return db.patients.filter(function(p){return String(p.visitDate||'').slice(0,7)===m;})
-    .sort(function(a,b){return String(a.visitDate||'').localeCompare(String(b.visitDate||''));});
+  return allVisits().filter(function(r){return String(r.v.date||'').slice(0,7)===m;})
+    .sort(function(a,b){return String(a.v.date||'').localeCompare(String(b.v.date||''))||String(a.p.name||'').localeCompare(String(b.p.name||''));});
 }
 function monthTotals(rows){
   var t={total:0,paid:0,rem:0};
-  rows.forEach(function(p){t.total+=num(p.total);t.paid+=paidOf(p);t.rem+=remOf(p);});
+  rows.forEach(function(r){t.total+=num(r.v.total);t.paid+=paidVisit(r.v);t.rem+=remVisit(r.v);});
   return t;
 }
+function monthPatients(rows){
+  var ids={},n=0;
+  rows.forEach(function(r){if(!ids[r.p.id]){ids[r.p.id]=1;n++;}});
+  return n;
+}
 function monthTable(rows){
-  if(!rows.length)return '<div class="empty">لا يوجد مرضى مسجلون في هذا الشهر.</div>';
+  if(!rows.length)return '<div class="empty">لا توجد زيارات مسجلة في هذا الشهر.</div>';
   var t=monthTotals(rows);
-  var h='<div class="tbl-wrap"><table><thead><tr><th>#</th><th>المريض</th><th>التاريخ</th><th class="num">الإجمالي</th><th class="num">المدفوع</th><th class="num">المتبقي</th></tr></thead><tbody>';
-  rows.forEach(function(p,i){
-    h+='<tr><td>'+((i+1))+'</td><td>'+esc(p.name)+'</td><td class="num">'+fmtDate(p.visitDate)+'</td><td class="num">'+money0(p.total)+'</td><td class="num">'+money0(paidOf(p))+'</td><td class="num">'+money0(remOf(p))+'</td></tr>';
+  var h='<div class="tbl-wrap"><table><thead><tr><th>#</th><th>المريض</th><th>التاريخ</th><th class="num">المبلغ</th><th class="num">المدفوع</th><th class="num">المتبقي</th></tr></thead><tbody>';
+  rows.forEach(function(r,i){
+    h+='<tr><td>'+((i+1))+'</td><td>'+esc(r.p.name)+'</td><td class="num">'+fmtDate(r.v.date)+'</td><td class="num">'+money0(r.v.total)+'</td><td class="num">'+money0(paidVisit(r.v))+'</td><td class="num">'+money0(remVisit(r.v))+'</td></tr>';
   });
-  h+='</tbody><tfoot><tr><th colspan="3">الإجمالي ('+rows.length+' مريض)</th><th class="num">'+money0(t.total)+'</th><th class="num">'+money0(t.paid)+'</th><th class="num">'+money0(t.rem)+'</th></tr></tfoot></table></div>';
+  h+='</tbody><tfoot><tr><th colspan="3">الإجمالي ('+rows.length+' زيارة)</th><th class="num">'+money0(t.total)+'</th><th class="num">'+money0(t.paid)+'</th><th class="num">'+money0(t.rem)+'</th></tr></tfoot></table></div>';
   return h;
 }
 function viewReports(){
@@ -577,15 +781,15 @@ function viewReports(){
     '<div class="field" style="width:104px;margin:0"><label>السنة</label><select id="mSelY">'+years+'</select></div></div>'+
     '<a id="mGo" class="btn primary wide" style="margin-top:10px" href="#/report/month?m='+m+'">عرض وطباعة تقرير الشهر</a></div>'+
     '<div id="mPreview">'+monthPreview(m)+'</div>'+
-    '<div class="card no-print"><h2>تقرير مريض واحد</h2><div class="muted small">افتح صفحة المريض ثم اضغط «تقرير المريض»، أو اختر من القائمة:</div>'+
+    '<div class="card no-print"><h2>تقرير مريض واحد</h2><div class="muted small">افتح ملف المريض ثم اضغط «تقرير المريض»، أو اختر من القائمة:</div>'+
     '<div class="plist" style="margin-top:10px">'+db.patients.slice().sort(byNewest).slice(0,200).map(function(p){
-      return '<a class="pitem" href="#/report/patient/'+esc(p.id)+'"><div class="between"><div><div class="nm">'+esc(p.name)+'</div><div class="meta">زيارة '+fmtDate(p.visitDate)+'</div></div><span class="pill part">'+money0(remOf(p))+'</span></div></a>';
+      return '<a class="pitem" href="#/report/patient/'+esc(p.id)+'"><div class="between"><div class="pinfo"><div class="nm">'+esc(p.name)+'</div><div class="meta">'+visitCount(p)+' زيارة'+(lastVisit(p)?' · آخرها '+fmtDate(lastVisit(p).date):'')+'</div></div><span class="pill part">'+money0(remOf(p))+'</span></div></a>';
     }).join('')+'</div></div>';
 }
 function monthPreview(m){
   var rows=monthRows(m), t=monthTotals(rows);
   return '<div class="card"><h2>'+monthLabel(m)+'</h2>'+
-    '<div class="sums"><div class="sum"><div class="lb">عدد المرضى</div><div class="vl">'+rows.length+'</div></div>'+
+    '<div class="sums"><div class="sum"><div class="lb">عدد الزيارات</div><div class="vl">'+rows.length+'</div></div>'+
     '<div class="sum"><div class="lb">الإجمالي</div><div class="vl money">'+money0(t.total)+'</div></div>'+
     '<div class="sum due"><div class="lb">المتبقي</div><div class="vl money">'+money0(t.rem)+'</div></div></div>'+
     monthTable(rows)+'</div>';
@@ -595,36 +799,44 @@ function viewMonthReport(m){
   return '<div class="no-print" style="margin-bottom:10px"><a class="btn ghost sm" href="#/reports">رجوع</a></div>'+
     '<div class="card">'+printHead('تقرير شهري — '+monthLabel(m))+
     monthTable(rows)+
-    '<div class="sums" style="margin-top:12px"><div class="sum"><div class="lb">عدد المرضى</div><div class="vl">'+rows.length+'</div></div>'+
+    '<div class="sums" style="margin-top:12px"><div class="sum"><div class="lb">عدد الزيارات</div><div class="vl">'+rows.length+'</div></div>'+
     '<div class="sum paid"><div class="lb">المحصّل</div><div class="vl money">'+money0(t.paid)+'</div></div>'+
     '<div class="sum due"><div class="lb">المتبقي</div><div class="vl money">'+money0(t.rem)+'</div></div></div>'+
-    '<div class="tiny muted" style="margin-top:10px">تم إنشاء التقرير في '+fmtDate(todayISO())+' — تطبيق عيادة '+esc(BRAND.name)+'</div>'+
+    '<div class="tiny muted" style="margin-top:10px">عدد المرضى في الشهر: '+monthPatients(rows)+' — تم إنشاء التقرير في '+fmtDate(todayISO())+' — تطبيق عيادة '+esc(BRAND.name)+'</div>'+
     '</div>'+
     '<div class="no-print" style="margin-bottom:16px"><button class="btn primary wide" data-act="print">طباعة / حفظ PDF</button></div>';
 }
 function viewPatientReport(id){
   var p=findPatient(id);
-  if(!p)return '<div class="empty">لم يتم العثور على هذا المريض.</div>';
-  var pays=paySorted(p), paid=paidOf(p), rem=remOf(p), run=0;
+  if(!p)return notFound('لم يتم العثور على هذا المريض.');
+  var paid=paidOf(p), rem=remOf(p), total=totalOf(p);
+  var asc=sortedVisits(p).slice().reverse();
   var h='<div class="no-print" style="margin-bottom:10px"><a class="btn ghost sm" href="#/patient/'+esc(p.id)+'">رجوع</a></div>';
   h+='<div class="card">'+printHead('تقرير مريض')+
     '<div class="pin">'+
       '<div class="kv"><b>الاسم</b><span>'+esc(p.name)+'</span></div>'+
-      '<div class="kv"><b>تاريخ الزيارة</b><span>'+fmtDate(p.visitDate)+'</span></div>'+
       (p.phone?'<div class="kv"><b>الموبايل</b><span class="money">'+esc(p.phone)+'</span></div>':'')+
-      (p.diagnosis?'<div class="kv"><b>التشخيص / العمل</b><span>'+esc(p.diagnosis)+'</span></div>':'')+
-    '</div>'+
-    '<h2 style="margin-top:14px">المدفوعات</h2>';
-  if(!pays.length){h+='<div class="muted small">لا توجد مدفوعات مسجلة.</div>';}
-  else{
-    h+='<div class="tbl-wrap"><table><thead><tr><th>#</th><th>التاريخ</th><th>البيان</th><th class="num">المبلغ</th><th class="num">المتبقي بعد الدفعة</th></tr></thead><tbody>';
-    pays.forEach(function(x,i){
-      run+=num(x.amount);
-      h+='<tr><td>'+(i+1)+'</td><td class="num">'+fmtDate(x.date)+'</td><td>'+(x.note?esc(x.note):'دفعة')+'</td><td class="num">'+money0(x.amount)+'</td><td class="num">'+money0(num(p.total)-run)+'</td></tr>';
-    });
-    h+='</tbody></table></div>';
-  }
-  h+='<div class="sums" style="margin-top:12px"><div class="sum"><div class="lb">الحساب الإجمالي</div><div class="vl money">'+money0(p.total)+'</div></div>'+
+      '<div class="kv"><b>عدد الزيارات</b><span>'+asc.length+'</span></div>'+
+      '<div class="kv"><b>أول زيارة</b><span>'+(asc.length?fmtDate(asc[0].date):'—')+'</span></div>'+
+      '<div class="kv"><b>آخر زيارة</b><span>'+(asc.length?fmtDate(asc[asc.length-1].date):'—')+'</span></div>'+
+    '</div>';
+  if(!asc.length){h+='<div class="muted small" style="margin-top:12px">لا توجد زيارات مسجلة.</div>';}
+  asc.forEach(function(v,i){
+    var pays=paysSorted(v), run=0;
+    h+='<h2 style="margin-top:16px">زيارة '+(i+1)+' — '+fmtDate(v.date)+'</h2>'+
+      (v.diagnosis?'<div class="kv"><b>التشخيص</b><span>'+esc(v.diagnosis)+'</span></div>':'');
+    if(!pays.length){h+='<div class="muted small" style="margin-top:6px">لا توجد مدفوعات على هذه الزيارة.</div>';}
+    else{
+      h+='<div class="vtbl tbl-wrap"><table><thead><tr><th>#</th><th>التاريخ</th><th>البيان</th><th class="num">المبلغ</th><th class="num">المتبقي بعدها</th></tr></thead><tbody>';
+      pays.forEach(function(x,j){
+        run+=num(x.amount);
+        h+='<tr><td>'+(j+1)+'</td><td class="num">'+fmtDate(x.date)+'</td><td>'+(x.note?esc(x.note):'دفعة')+'</td><td class="num">'+money0(x.amount)+'</td><td class="num">'+money0(num(v.total)-run)+'</td></tr>';
+      });
+      h+='</tbody></table></div>';
+    }
+    h+='<div class="vnums" style="margin-top:8px"><span>مبلغ الزيارة <b>'+money0(v.total)+'</b></span><span>المدفوع <b>'+money0(paidVisit(v))+'</b></span><span>المتبقي <b>'+money0(remVisit(v))+'</b></span></div>';
+  });
+  h+='<div class="sums" style="margin-top:14px"><div class="sum"><div class="lb">الحساب الإجمالي</div><div class="vl money">'+money0(total)+'</div></div>'+
      '<div class="sum paid"><div class="lb">إجمالي المدفوع</div><div class="vl money">'+money0(paid)+'</div></div>'+
      '<div class="sum due"><div class="lb">المتبقي</div><div class="vl money">'+money0(rem)+'</div></div></div>'+
      '<div class="sign"><span>توقيع الطبيب</span><span class="line"></span></div>'+
@@ -635,22 +847,31 @@ function viewPatientReport(id){
 }
 function viewReceipt(pid,payId){
   var p=findPatient(pid);
-  if(!p)return '<div class="empty">لم يتم العثور على هذا المريض.</div>';
-  var pays=paySorted(p), run=0, target=null;
-  for(var i=0;i<pays.length;i++){run+=num(pays[i].amount);if(pays[i].id===payId){target=pays[i];break;}}
-  if(!target)return '<div class="empty">لم يتم العثور على هذه الدفعة.</div>';
-  var paidTo=run, remAfter=Math.round((num(p.total)-paidTo)*100)/100;
+  if(!p)return notFound('لم يتم العثور على هذا المريض.');
+  var vs=sortedVisits(p).slice().reverse(), v=null, run=0, target=null;
+  for(var i=0;i<vs.length&&!target;i++){
+    var pays=paysSorted(vs[i]);
+    run=0;
+    for(var j=0;j<pays.length;j++){
+      run+=num(pays[j].amount);
+      if(pays[j].id===payId){target=pays[j];v=vs[i];break;}
+    }
+  }
+  if(!target)return notFound('لم يتم العثور على هذه الدفعة.');
+  var paidTo=run, remAfter=Math.round((num(v.total)-paidTo)*100)/100;
   return '<div class="no-print" style="margin-bottom:10px"><a class="btn ghost sm" href="#/patient/'+esc(p.id)+'">رجوع</a></div>'+
     '<div class="card rcpt">'+printHead('إيصال استلام نقدية')+
     '<div class="rcpt-no">إيصال رقم: '+esc(String(target.id).slice(-6).toUpperCase())+'</div>'+
     '<div class="pin">'+
     '<div class="kv"><b>المريض</b><span>'+esc(p.name)+'</span></div>'+
-    '<div class="kv"><b>التاريخ</b><span>'+fmtDate(target.date)+'</span></div>'+
+    '<div class="kv"><b>تاريخ الدفعة</b><span>'+fmtDate(target.date)+'</span></div>'+
+    '<div class="kv"><b>تاريخ الزيارة</b><span>'+fmtDate(v.date)+'</span></div>'+
+    (v.diagnosis?'<div class="kv"><b>التشخيص</b><span>'+esc(v.diagnosis)+'</span></div>':'')+
     (target.note?'<div class="kv"><b>البيان</b><span>'+esc(target.note)+'</span></div>':'')+
     '</div>'+
     '<div class="rcpt-amt"><span class="lb">المبلغ المدفوع</span><span class="vl money">'+money(target.amount)+'</span></div>'+
-    '<div class="sums"><div class="sum"><div class="lb">إجمالي المدفوع</div><div class="vl money">'+money0(paidTo)+'</div></div>'+
-    '<div class="sum"><div class="lb">الحساب الإجمالي</div><div class="vl money">'+money0(p.total)+'</div></div>'+
+    '<div class="sums"><div class="sum"><div class="lb">مدفوع الزيارة</div><div class="vl money">'+money0(paidTo)+'</div></div>'+
+    '<div class="sum"><div class="lb">مبلغ الزيارة</div><div class="vl money">'+money0(v.total)+'</div></div>'+
     '<div class="sum due"><div class="lb">المتبقي</div><div class="vl money">'+money0(remAfter)+'</div></div></div>'+
     '<div class="sign"><span>توقيع المستلم</span><span class="line"></span></div>'+
     '</div>'+
@@ -673,22 +894,23 @@ function viewBackup(){
   var st=backupState(), pre=preRestore();
   var h='<h2 class="vtitle">بياناتي والنسخ الاحتياطي</h2>';
   h+='<div class="card"><h2>البيانات محفوظة على هذا الهاتف فقط</h2>'+
-    '<div class="muted small">كل بيانات المرضى محفوظة داخل التطبيق على هذا الهاتف. لا يوجد حساب ولا إنترنت ولا يُرسل أي شيء لأي جهة.</div>'+
+    '<div class="muted small">كل ملفات المرضى وزياراتهم محفوظة داخل التطبيق على هذا الهاتف. لا يوجد حساب ولا إنترنت ولا يُرسل أي شيء لأي جهة.</div>'+
     '<div class="sums" style="margin-top:12px">'+
     '<div class="sum"><div class="lb">عدد المرضى</div><div class="vl">'+db.patients.length+'</div></div>'+
-    '<div class="sum"><div class="lb">عدد الدفعات</div><div class="vl">'+payCount()+'</div></div>'+
+    '<div class="sum"><div class="lb">عدد الزيارات</div><div class="vl">'+visitsTotal()+'</div></div>'+
     '<div class="sum'+(st.need?' due':' paid')+'"><div class="lb">آخر نسخة</div><div class="vl" style="font-size:12px">'+esc(backupAgeLabel())+'</div></div>'+
     '</div>'+
+    '<div class="tiny muted" style="margin-top:8px">عدد الدفعات المسجلة: '+payCount()+'</div>'+
     (st.need?'<div class="tiny" style="margin-top:10px;color:var(--warn);font-weight:700">'+esc(st.msg)+'</div>':'')+
     '</div>';
   h+='<div class="card"><h2>نسخة احتياطية الآن</h2>'+
-    '<div class="muted small">اضغط الزر فيُحفظ ملف صغير في مجلد «التنزيلات»، اسمه يبدأ بـ«نسخة-عيادة» ثم اسم الطبيب وتاريخ اليوم. احفظه في ملفات الهاتف أو أرسله لنفسك على واتساب. ضغطة واحدة تكفي.</div>'+
+    '<div class="muted small">اضغط الزر فيُحفظ ملف صغير في مجلد «التنزيلات»، اسمه يبدأ بـ«نسخة-عيادة» ثم اسم الطبيب وتاريخ اليوم. الملف يحتوي كل المرضى وكل زياراتهم ودفعاتهم. احفظه في ملفات الهاتف أو أرسله لنفسك على واتساب. ضغطة واحدة تكفي.</div>'+
     '<button class="btn primary wide" style="margin-top:10px" data-act="export">تنزيل نسخة احتياطية</button></div>';
   h+='<div class="card"><h2>استعادة نسخة</h2>'+
-    '<div class="muted small">على هاتف جديد أو بعد حذف البيانات: اضغط الزر واختر ملف النسخة. قبل الاستبدال يظهر تأكيد يوضح عدد المرضى في الملف وعددهم على الهاتف.</div>'+
+    '<div class="muted small">على هاتف جديد أو بعد حذف البيانات: اضغط الزر واختر ملف النسخة. قبل الاستبدال يظهر تأكيد يوضح عدد المرضى والزيارات في الملف وعلى الهاتف.</div>'+
     '<button class="btn ghost wide" style="margin-top:10px" data-act="import">اختيار ملف النسخة</button>'+
     '<input id="importFile" type="file" accept=".json,application/json" style="display:none">'+
-    '<div class="tiny muted" style="margin-top:8px">الاستعادة تستبدل بيانات هذا الهاتف ببيانات الملف. تُحفظ نسخة داخلية من البيانات الحالية قبل الاستبدال، ويمكن التراجع عنها في الأسفل.</div></div>';
+    '<div class="tiny muted" style="margin-top:8px">الاستعادة تستبدل بيانات هذا الهاتف ببيانات الملف، وتقبل نسخ الإصدار القديم أيضًا (كل مريض فيها يصبح ملفًا بزيارة واحدة). تُحفظ نسخة داخلية من البيانات الحالية قبل الاستبدال، ويمكن التراجع عنها في الأسفل.</div></div>';
   if(pre){
     h+='<div class="card"><h2>التراجع عن آخر استعادة</h2>'+
       '<div class="muted small">تمت استعادة نسخة بتاريخ '+esc(fmtDate(String(pre.at||'').slice(0,10)))+'. البيانات التي كانت على الهاتف قبلها محفوظة: '+((pre.patients||[]).length)+' مريض.</div>'+
@@ -703,7 +925,14 @@ function viewBackup(){
 }
 
 /* ---------- backup / restore ---------- */
-function payCount(list){var l=list||db.patients;return l.reduce(function(s,p){return s+((p.payments||[]).length);},0);}
+function payCount(list){
+  var l=list||db.patients;
+  return l.reduce(function(s,p){return s+visitsOf(p).reduce(function(s2,v){return s2+paysOf(v).length;},0);},0);
+}
+function visitsTotal(list){
+  var l=list||db.patients;
+  return l.reduce(function(s,p){return s+visitCount(p);},0);
+}
 function daysAr(n){if(n===1)return 'يوم واحد';if(n===2)return 'يومان';if(n>=3&&n<=10)return n+' أيام';return n+' يومًا';}
 function backupState(){
   var lb=lastBackup(), n=db.patients.length, days=null;
@@ -736,7 +965,7 @@ function preRestore(){
     var raw=localStorage.getItem(PREKEY);
     if(!raw)return null;
     var o=JSON.parse(raw);
-    if(o&&Object.prototype.toString.call(o.patients)==='[object Array]')return o;
+    if(o&&isArr(o.patients))return o;
   }catch(e){}
   return null;
 }
@@ -748,7 +977,7 @@ function backupFileName(){
   return 'نسخة-عيادة-'+(n?n+'-':'')+todayISO()+'.json';
 }
 function exportJson(){
-  var data={app:'khaled-clinic',version:2,exportedAt:nowISO(),patients:db.patients};
+  var data={app:'khaled-clinic',version:3,exportedAt:nowISO(),patients:db.patients};
   var name=backupFileName();
   var blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
   var url=URL.createObjectURL(blob);
@@ -765,22 +994,18 @@ function importJson(file){
   r.onload=function(){
     try{
       var d=JSON.parse(String(r.result));
-      if(!d||Object.prototype.toString.call(d.patients)!=='[object Array]')throw new Error('صيغة الملف غير صحيحة');
-      var ok=d.patients.filter(function(p){return p&&p.name;}).map(function(p){
-        p.payments=(p.payments||[]).filter(function(x){return x&&num(x.amount)>0;});
-        if(!p.id)p.id=uid('p_');
-        p.payments.forEach(function(x){if(!x.id)x.id=uid('pay_');});
-        return p;
-      });
+      if(!d||!isArr(d.patients))throw new Error('صيغة الملف غير صحيحة');
+      /* نسخة الإصدار القديم (مريض = زيارة) تُرحَّل هنا أيضًا بلا فقد أي مبلغ */
+      var ok=migrate({v:3,patients:d.patients}).patients.filter(function(p){return p&&p.name;});
       if(!ok.length)throw new Error('لا يوجد مرضى في الملف');
       var when=d.exportedAt?(' بتاريخ '+fmtDate(String(d.exportedAt).slice(0,10))):'';
       var msg='استعادة نسخة'+when+'\n\n'+
-        'في الملف: '+ok.length+' مريض، و'+payCount(ok)+' دفعة.\n'+
-        'على الهاتف الآن: '+db.patients.length+' مريض، و'+payCount()+' دفعة.\n\n'+
+        'في الملف: '+ok.length+' مريض، و'+visitsTotal(ok)+' زيارة، و'+payCount(ok)+' دفعة.\n'+
+        'على الهاتف الآن: '+db.patients.length+' مريض، و'+visitsTotal()+' زيارة، و'+payCount()+' دفعة.\n\n'+
         'سيتم استبدال بيانات الهاتف ببيانات الملف.\nهل تريد المتابعة؟';
       if(!confirm(msg))return;
       savePreRestore();
-      db={v:1,patients:ok};
+      db={v:3,patients:ok};
       save(); state.q=''; render();
       toast('تم استرجاع '+ok.length+' مريض');
     }catch(e){alert('تعذّر قراءة الملف: '+e.message);}
@@ -792,7 +1017,7 @@ function undoRestore(){
   if(!pre){alert('لا توجد بيانات محفوظة للتراجع.');return;}
   var n=(pre.patients||[]).length;
   if(!confirm('سيتم إرجاع البيانات التي كانت على الهاتف قبل آخر استعادة ('+n+' مريض)،\nواستبدال البيانات الحالية ('+db.patients.length+' مريض).\n\nهل تريد المتابعة؟'))return;
-  db={v:1,patients:pre.patients};
+  db=migrate({v:3,patients:pre.patients});
   save(); clearPreRestore(); state.q=''; render();
   toast('تم إرجاع البيانات السابقة');
 }
@@ -943,6 +1168,7 @@ function toast(msg){
   toastT=setTimeout(function(){t.classList.remove('on');},2800);
 }
 
+
 /* ---------- events ---------- */
 document.addEventListener('submit',function(e){
   var f=e.target;
@@ -951,29 +1177,63 @@ document.addEventListener('submit',function(e){
   if(kind==='patient'){
     e.preventDefault();
     var id=f.getAttribute('data-id');
-    var v={name:f.elements['name'].value.trim(),visitDate:f.elements['visitDate'].value||todayISO(),
-           phone:f.elements['phone'].value.trim(),diagnosis:f.elements['diagnosis'].value.trim(),total:f.elements['total'].value};
-    if(!v.name){alert('اكتب اسم المريض');return;}
-    if(v.total===''){alert('اكتب الحساب الإجمالي');return;}
+    var name=f.elements['name'].value.trim();
+    var phone=f.elements['phone'].value.trim();
+    if(!name){alert('اكتب اسم المريض');return;}
     if(id){
       var p=findPatient(id);
-      if(p){p.name=v.name;p.visitDate=v.visitDate;p.phone=v.phone;p.diagnosis=v.diagnosis;p.total=num(v.total);}
-      save(); location.hash='#/patient/'+id;
-    }else{
-      var np={id:uid('p_'),name:v.name,visitDate:v.visitDate,phone:v.phone,diagnosis:v.diagnosis,total:num(v.total),createdAt:nowISO(),payments:[]};
-      db.patients.push(np); save(); location.hash='#/patient/'+np.id;
+      if(p){p.name=name;p.phone=phone;save();location.hash='#/patient/'+id;}
+      return;
     }
+    var vd=f.elements['visitDate'].value||todayISO();
+    var diag=f.elements['diagnosis'].value.trim();
+    var rawTotal=f.elements['total'].value;
+    if(rawTotal===''){alert('اكتب الحساب الإجمالي');return;}
+    var np={id:uid('p_'),name:name,phone:phone,createdAt:nowISO(),
+      visits:[{id:uid('v_'),date:vd,diagnosis:diag,total:num(rawTotal),createdAt:nowISO(),payments:[]}]};
+    db.patients.push(np); save(); location.hash='#/patient/'+np.id;
+    return;
+  }
+  if(kind==='visit'){
+    e.preventDefault();
+    var pid=f.getAttribute('data-id'), vid=f.getAttribute('data-vid');
+    var pt=findPatient(pid); if(!pt)return;
+    var date=f.elements['date'].value||todayISO();
+    var diag2=f.elements['diagnosis'].value.trim();
+    var rawT=f.elements['total'].value;
+    if(rawT===''){alert('اكتب المبلغ');return;}
+    var total=num(rawT);
+    if(vid){
+      var v=findVisit(pt,vid); if(!v)return;
+      if(total+0.009<paidVisit(v)){
+        alert('المبلغ أقل من المدفوع على هذه الزيارة ('+money(paidVisit(v))+').\nاكتب مبلغًا مساويًا للمدفوع أو أكبر.');
+        return;
+      }
+      v.date=date; v.diagnosis=diag2; v.total=total; save(); location.hash='#/patient/'+pid;
+      return;
+    }
+    var paidIn=f.elements['paid']?num(f.elements['paid'].value):0;
+    if(paidIn>total+0.009){alert('المدفوع أكبر من المبلغ ('+money(total)+').');return;}
+    var nv={id:uid('v_'),date:date,diagnosis:diag2,total:total,createdAt:nowISO(),payments:[]};
+    if(paidIn>0)nv.payments.push({id:uid('pay_'),date:date,amount:paidIn,note:'',createdAt:nowISO()});
+    if(!isArr(pt.visits))pt.visits=[];
+    pt.visits.push(nv); save(); location.hash='#/patient/'+pid;
+    return;
   }
   if(kind==='pay'){
     e.preventDefault();
-    var pid=f.getAttribute('data-id'), pt=findPatient(pid);
-    if(!pt)return;
-    var amount=num(f.elements['amount'].value), date=f.elements['date'].value||todayISO(), note=f.elements['note'].value.trim();
+    var pid3=f.getAttribute('data-id'), vid3=f.getAttribute('data-vid');
+    var pp=findPatient(pid3); if(!pp)return;
+    var vv=findVisit(pp,vid3); if(!vv)return;
+    var amount=num(f.elements['amount'].value);
+    var pdate=f.elements['date'].value||todayISO();
+    var note=f.elements['note'].value.trim();
     if(!(amount>0)){alert('اكتب مبلغًا صحيحًا أكبر من صفر');return;}
-    var rem=remOf(pt);
-    if(amount>rem+0.009){alert('المبلغ أكبر من المتبقي ('+money(rem)+').\nاكتب مبلغًا حتى '+money(rem)+'.');return;}
-    pt.payments.push({id:uid('pay_'),date:date,amount:amount,note:note,createdAt:nowISO()});
-    save(); render();
+    var rem=remVisit(vv);
+    if(amount>rem+0.009){alert('المبلغ أكبر من المتبقي على هذه الزيارة ('+money(rem)+').\nاكتب مبلغًا حتى '+money(rem)+'.');return;}
+    if(!isArr(vv.payments))vv.payments=[];
+    vv.payments.push({id:uid('pay_'),date:pdate,amount:amount,note:note,createdAt:nowISO()});
+    save(); location.hash='#/patient/'+pid3;
   }
 });
 document.addEventListener('click',function(e){
@@ -983,23 +1243,36 @@ document.addEventListener('click',function(e){
   if(act==='print'){window.print();return;}
   if(act==='del-patient'){
     var p=findPatient(t.getAttribute('data-id'));
-    if(p&&confirm('حذف المريض «'+p.name+'» وكل مدفوعاته؟\nلا يمكن الرجوع بعد الحذف.')){
+    if(p&&confirm('حذف المريض «'+p.name+'» وكل ملفه؟\nسيُحذف معه '+visitCount(p)+' زيارة وكل المدفوعات.\nلا يمكن الرجوع بعد الحذف.')){
       db.patients=db.patients.filter(function(x){return x.id!==p.id;});
       save(); state.q=''; location.hash='#/'; render();
     }
     return;
   }
+  if(act==='del-visit'){
+    var pv=findPatient(t.getAttribute('data-id'));
+    var vv=pv?findVisit(pv,t.getAttribute('data-vid')):null;
+    if(vv&&confirm('حذف زيارة '+fmtDate(vv.date)+' بمبلغ '+money(vv.total)+'؟\n'+(paysOf(vv).length?('سيُحذف معها '+paysOf(vv).length+' دفعة.'):'')+'\nلا يمكن الرجوع بعد الحذف.')){
+      pv.visits=pv.visits.filter(function(x){return x.id!==vv.id;});
+      save(); render();
+    }
+    return;
+  }
   if(act==='del-payment'){
-    var pp=findPatient(t.getAttribute('data-id')), payId=t.getAttribute('data-pid');
-    if(pp&&confirm('حذف هذه الدفعة؟')){
-      pp.payments=pp.payments.filter(function(x){return x.id!==payId;});
+    var pd=findPatient(t.getAttribute('data-id'));
+    var vd=pd?findVisit(pd,t.getAttribute('data-vid')):null;
+    var payId=t.getAttribute('data-pid');
+    if(vd&&confirm('حذف هذه الدفعة؟')){
+      vd.payments=vd.payments.filter(function(x){return x.id!==payId;});
       save(); render();
     }
     return;
   }
   if(act==='fill-rem'){
-    var p2=findPatient(t.getAttribute('data-id')), pf=document.querySelector('form[data-form="pay"]');
-    if(p2&&pf){pf.elements['amount'].value=remOf(p2);}
+    var pf=document.querySelector('form[data-form="pay"]');
+    var pfill=findPatient(t.getAttribute('data-id'));
+    var vfill=pfill?findVisit(pfill,t.getAttribute('data-vid')):null;
+    if(pf&&vfill){pf.elements['amount'].value=remVisit(vfill);}
     return;
   }
   if(act==='export'){exportJson();return;}
@@ -1062,6 +1335,7 @@ document.addEventListener('visibilitychange',function(){
   if(document.hidden){hiddenAt=Date.now();return;}
   if(pin.cfg.on&&hiddenAt&&(Date.now()-hiddenAt)>120000&&!isLocked())lockNow();
 });
+
 
 /* ---------- init ---------- */
 load();
