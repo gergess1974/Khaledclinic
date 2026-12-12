@@ -172,6 +172,74 @@ td.num,th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .rcpt-amt{display:flex;align-items:center;justify-content:space-between;background:var(--teal-l);border-radius:12px;padding:12px 14px;margin:12px 0}
 .rcpt-amt .lb{font-size:13px;font-weight:600;color:var(--teal-d)}
 .rcpt-amt .vl{font-size:22px;font-weight:800;color:var(--teal-d)}
+
+/* ===== reminder banner ===== */
+.reminder{
+  display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;
+  background:#fff7f0;border:1px solid #f6e3d2;border-radius:14px;
+  padding:11px 12px;margin:0 0 12px;
+}
+.reminder .rm-ic{width:34px;height:34px;border-radius:10px;background:#fdece0;color:var(--warn);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.reminder .rm-ic svg{width:19px;height:19px}
+.reminder .rm-tx{flex:1 1 140px;min-width:0}
+.reminder .rm-tx b{font-size:13.5px;display:block}
+.reminder .rm-tx div{font-size:12.5px;color:#7a5a44;margin-top:1px;line-height:1.45}
+.reminder .rm-act{display:flex;gap:6px;flex:0 0 auto;margin-inline-start:auto}
+@media (max-width:379px){ .reminder .rm-act{width:100%;margin-inline-start:0} .reminder .rm-act .btn{flex:1} }
+/* ===== settings rows ===== */
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+.setrow .st{font-size:14px;font-weight:700}
+.setrow .sd{font-size:12px;color:var(--muted);margin-top:1px}
+.switch{position:relative;width:52px;height:30px;flex:0 0 auto;display:block}
+.switch input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:2}
+.switch .sl{position:absolute;inset:0;background:#d5dfdf;border-radius:999px;transition:background .18s}
+.switch .sl:after{content:"";position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22);transition:transform .18s}
+.switch input:checked+.sl{background:var(--teal)}
+.switch input:checked+.sl:after{transform:translateX(-22px)}
+.switch input:focus-visible+.sl{box-shadow:0 0 0 3px rgba(15,118,110,.25)}
+/* ===== pin lock ===== */
+body.locked{overflow:hidden}
+body.locked .app-head,body.locked .nav,body.locked .wrap.screen,body.locked .fab{visibility:hidden}
+.pinlayer{
+  position:fixed;inset:0;z-index:200;background:var(--bg);
+  display:flex;align-items:center;justify-content:center;
+  padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  overflow-y:auto;
+}
+.pinlayer[hidden]{display:none}
+.pinbox{width:100%;max-width:330px;margin:auto;text-align:center}
+.pinmark{width:58px;height:58px;border-radius:18px;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;box-shadow:0 8px 20px rgba(15,118,110,.28)}
+.pinmark svg{width:36px;height:36px}
+.pintitle{font-size:18px;font-weight:700;line-height:1.35}
+.pinsub{font-size:13px;color:var(--muted);margin-top:4px;min-height:20px;line-height:1.45}
+.pindots{display:flex;justify-content:center;gap:12px;margin:16px 0 4px;direction:ltr}
+.pdot{width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1.5px #b9c8c8}
+.pdot.on{background:var(--teal);box-shadow:inset 0 0 0 1.5px var(--teal)}
+.pinerr{color:var(--danger);font-size:12.5px;font-weight:600;min-height:19px;margin:2px 0 6px}
+.pinerr.shake{animation:shake .32s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;direction:ltr;margin:4px 0 12px}
+.keypad button{
+  font:inherit;font-size:22px;font-weight:600;color:var(--ink);background:#fff;border:0;border-radius:14px;
+  padding:0;height:56px;box-shadow:var(--sh);cursor:pointer;-webkit-tap-highlight-color:transparent;
+}
+.keypad button:active{background:var(--teal-l);transform:translateY(1px)}
+.keypad button.alt{background:#eef2f2;font-size:17px;color:#5b7276}
+.keypad button:disabled{opacity:.35}
+.keypad button.blank{background:transparent;box-shadow:none;pointer-events:none;opacity:0}
+.pinfoot{font-size:11.5px;color:var(--muted);margin-top:14px}
+.lic{margin-top:10px;padding-top:9px;border-top:1px solid var(--line);font-size:12px;line-height:1.55;color:#41595e;font-weight:600}
+.licn{margin-top:5px;font-size:11.5px;line-height:1.55;color:var(--muted)}
+/* ===== toast ===== */
+.toast{
+  position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));
+  transform:translateX(-50%) translateY(10px);
+  background:#12262a;color:#fff;font-size:13px;font-weight:600;
+  padding:10px 16px;border-radius:999px;z-index:300;
+  opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;
+  max-width:88vw;text-align:center;box-shadow:0 8px 20px rgba(16,42,45,.25);
+}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 /* ===== print ===== */
 .print-only{display:none}
 @media print{
@@ -195,8 +263,8 @@ td.num,th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
     <div class="brand">
       <span class="mark" id="brandMark"></span>
       <div>
-        <h1>د خالد نبيل <span>— طبيب أسنان</span></h1>
-        <p class="credit">إهداء من جرجس مكرم</p>
+        <h1 id="brandName"></h1>
+        <p class="credit" id="brandCredit"></p>
       </div>
     </div>
   </div>
@@ -211,15 +279,70 @@ td.num,th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
   <a href="#/backup" data-tab="/backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span>بياناتي</span></a>
 </nav>
 
+<div class="pinlayer" id="pinLayer" hidden>
+  <div class="pinbox">
+    <div class="pinmark" id="pinMark"></div>
+    <div class="pintitle" id="pinTitle">التطبيق مقفل</div>
+    <div class="pinsub" id="pinSub"></div>
+    <div class="pindots" id="pinDots"></div>
+    <div class="pinerr" id="pinErr"></div>
+    <div class="keypad" id="pinPad">
+      <button type="button" data-pin="1">1</button>
+      <button type="button" data-pin="2">2</button>
+      <button type="button" data-pin="3">3</button>
+      <button type="button" data-pin="4">4</button>
+      <button type="button" data-pin="5">5</button>
+      <button type="button" data-pin="6">6</button>
+      <button type="button" data-pin="7">7</button>
+      <button type="button" data-pin="8">8</button>
+      <button type="button" data-pin="9">9</button>
+      <button type="button" data-pin="none" class="blank" disabled aria-hidden="true" tabindex="-1"></button>
+      <button type="button" data-pin="0">0</button>
+      <button type="button" data-pin="del" class="alt" aria-label="حذف">⌫</button>
+    </div>
+    <button type="button" class="btn primary wide" id="pinOk">متابعة</button>
+    <button type="button" class="btn ghost wide" id="pinCancel" style="display:none;margin-top:8px">إلغاء</button>
+    <div class="pinfoot" id="pinFoot"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<!--
+  ================================================================
+  نسخة د. خالد نبيل — هدية، بلا سطر ترخيص.
+  لتجهيز نسخة لطبيب آخر (نسخة البيع): عدّل ثلاثة مواضع فقط:
+   1) كائن BRAND داخل السكربت (الاسم، التخصص، الإهداء، التصميم، الترخيص)
+   2) manifest.webmanifest (name و short_name و description)
+   3) وسم <title> ووسم apple-mobile-web-app-title في أعلى هذه الصفحة
+   4) الأيقونات icon-180.png و icon-192.png و icon-512.png
+  ================================================================
+-->
 <script>
 (function(){
 'use strict';
+
+/* ================================================================
+   هوية النسخة — المكان الوحيد الذي تُكتب فيه الأسماء والترخيص
+   ================================================================ */
+var BRAND={
+  appTitle:'عيادة د خالد نبيل — طبيب أسنان',   /* عنوان الصفحة في المتصفح */
+  name:'د خالد نبيل',                          /* اسم الطبيب أعلى التطبيق وفي التقارير */
+  role:'طبيب أسنان',                           /* التخصص بجوار الاسم */
+  dedication:'إهداء من جرجس مكرم',             /* سطر الإهداء، اتركه '' لإخفائه */
+  design:'تصميم: جرجس مكرم',                   /* سطر التصميم في «عن التطبيق» */
+  /* نسخة البيع: ضع هنا «نسخة مرخّصة لعيادة واحدة، لا يجوز إعادة بيعها أو توزيعها»
+     وفي نسخة الإهداء اتركه فارغًا ''. */
+  license:''
+};
 var KEY='khaled_clinic_v1';
 var LBKEY='khaled_clinic_lastbackup';
+var LOCKKEY='khaled_clinic_lock';
+var PREKEY='khaled_clinic_prerestore';
+var APPVER='2.0';
 var TOOTH='<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" d="M50 12c-13.8 0-25 7.6-25 20.5 0 6.6 2.7 11.9 4.9 17.2 2.4 5.7 3.4 11.6 4.3 17.9.7 4.8 1.6 12.4 5.4 12.4 4.4 0 3.1-13.5 10.4-13.5s6 13.5 10.4 13.5c3.8 0 4.7-7.6 5.4-12.4.9-6.3 1.9-12.2 4.3-17.9C74.3 44.4 77 39.1 77 32.5 77 19.6 63.8 12 50 12z"/></svg>';
 var MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 var db={v:1,patients:[]};
-var state={q:''};
+var state={q:'',snooze:false};
 
 /* ---------- storage ---------- */
 function load(){
@@ -257,7 +380,7 @@ function waLink(phone){
 }
 function telLink(phone){var d=String(phone||'').replace(/[^\d+]/g,'');return d?'tel:'+d:'';}
 function printHead(sub){
-  return '<div class="phead"><div class="pmk">'+TOOTH+'</div><div><div class="pnm">د خالد نبيل — طبيب أسنان</div><div class="pcr">إهداء من جرجس مكرم</div></div></div>'+
+  return '<div class="phead"><div class="pmk">'+TOOTH+'</div><div><div class="pnm">'+esc(BRAND.name)+' — '+esc(BRAND.role)+'</div>'+(BRAND.dedication?'<div class="pcr">'+esc(BRAND.dedication)+'</div>':'')+'</div></div>'+
   (sub?'<div class="psub">'+esc(sub)+'</div>':'');
 }
 
@@ -271,6 +394,7 @@ function parse(){
 }
 function qs(query,k){var m=new RegExp('(?:^|&)'+k+'=([^&]*)').exec(query||'');return m?decodeURIComponent(m[1]):'';}
 function render(){
+  if(isLocked())return;
   var r=parse(), p=r.parts, app=document.getElementById('app');
   var tab='/'; if(p[0]==='due')tab='/due'; else if(p[0]==='reports'||p[0]==='report'||p[0]==='receipt')tab='/reports'; else if(p[0]==='backup')tab='/backup';
   document.querySelectorAll('#nav a').forEach(function(a){a.classList.toggle('on',a.getAttribute('data-tab')===tab);});
@@ -316,6 +440,7 @@ function viewList(){
   var due=db.patients.reduce(function(s,p){return s+Math.max(0,remOf(p));},0);
   var nDue=db.patients.filter(function(p){return remOf(p)>0.009;}).length;
   var h='';
+  h+=reminderBanner();
   h+='<div class="statrow">'+
      '<div class="stat"><div class="lb">عدد المرضى</div><div class="vl">'+db.patients.length+'</div></div>'+
      '<div class="stat warn"><div class="lb">إجمالي المتبقي</div><div class="vl">'+money0(due)+' <span class="cur">ج.م</span></div></div>'+
@@ -473,7 +598,7 @@ function viewMonthReport(m){
     '<div class="sums" style="margin-top:12px"><div class="sum"><div class="lb">عدد المرضى</div><div class="vl">'+rows.length+'</div></div>'+
     '<div class="sum paid"><div class="lb">المحصّل</div><div class="vl money">'+money0(t.paid)+'</div></div>'+
     '<div class="sum due"><div class="lb">المتبقي</div><div class="vl money">'+money0(t.rem)+'</div></div></div>'+
-    '<div class="tiny muted" style="margin-top:10px">تم إنشاء التقرير في '+fmtDate(todayISO())+' — تطبيق عيادة د خالد نبيل</div>'+
+    '<div class="tiny muted" style="margin-top:10px">تم إنشاء التقرير في '+fmtDate(todayISO())+' — تطبيق عيادة '+esc(BRAND.name)+'</div>'+
     '</div>'+
     '<div class="no-print" style="margin-bottom:16px"><button class="btn primary wide" data-act="print">طباعة / حفظ PDF</button></div>';
 }
@@ -503,7 +628,7 @@ function viewPatientReport(id){
      '<div class="sum paid"><div class="lb">إجمالي المدفوع</div><div class="vl money">'+money0(paid)+'</div></div>'+
      '<div class="sum due"><div class="lb">المتبقي</div><div class="vl money">'+money0(rem)+'</div></div></div>'+
      '<div class="sign"><span>توقيع الطبيب</span><span class="line"></span></div>'+
-     '<div class="tiny muted" style="margin-top:10px">تطبيق عيادة د خالد نبيل — '+fmtDate(todayISO())+'</div>'+
+     '<div class="tiny muted" style="margin-top:10px">تطبيق عيادة '+esc(BRAND.name)+' — '+fmtDate(todayISO())+'</div>'+
      '</div>'+
      '<div class="no-print" style="margin-bottom:16px"><button class="btn primary wide" data-act="print">طباعة / حفظ PDF</button></div>';
   return h;
@@ -533,33 +658,107 @@ function viewReceipt(pid,payId){
 }
 
 /* ---------- views: backup ---------- */
+function viewLockCard(){
+  var on=pin.cfg.on;
+  return '<div class="card"><h2>قفل التطبيق</h2>'+
+    '<div class="muted small">قفل اختياري برقم سري يُطلب عند كل فتح للتطبيق. مغلق افتراضيًا، ولا يُطلب أي رقم إن لم تفعّله.</div>'+
+    '<div class="setrow"><div><div class="st">'+(on?'القفل مفعّل':'القفل غير مفعّل')+'</div>'+
+    '<div class="sd">'+(on?'يُطلب الرقم السري عند كل فتح.':'لا يُطلب أي رقم عند الفتح.')+'</div></div>'+
+    '<label class="switch"><input type="checkbox" id="lockToggle"'+(on?' checked':'')+' aria-label="قفل التطبيق"><span class="sl"></span></label></div>'+
+    (on?'<div class="qbtns"><button class="btn sm ghost" data-act="lock-change">تغيير الرقم السري</button></div>':'')+
+    '<div class="tiny muted" style="margin-top:10px">اختر رقمًا تعرفه جيدًا واحفظه في مكان آمن. لا توجد طريقة لتجاوز القفل أو استعادة الرقم، وإيقافه يحتاج إدخال الرقم نفسه.</div>'+
+    '</div>';
+}
 function viewBackup(){
-  var lb=lastBackup();
-  return '<h2 class="vtitle">بياناتي والنسخ الاحتياطي</h2>'+
-    '<div class="card"><h2>البيانات محفوظة على هذا الهاتف فقط</h2>'+
-    '<div class="muted small">كل بيانات المرضى محفوظة داخل التطبيق على هذا الهاتف. لا يوجد حساب ولا إنترنت ولا يُرسل أي شيء لأي جهة. احتفظ بنسخة احتياطية كل فترة، وقبل تغيير الهاتف.</div>'+
-    '<div class="sums" style="margin-top:12px"><div class="sum"><div class="lb">عدد المرضى</div><div class="vl">'+db.patients.length+'</div></div>'+
-    '<div class="sum"><div class="lb">عدد الدفعات</div><div class="vl">'+db.patients.reduce(function(s,p){return s+(p.payments||[]).length;},0)+'</div></div>'+
-    '<div class="sum"><div class="lb">آخر نسخة</div><div class="vl" style="font-size:12px">'+(lb?fmtDate(lb.slice(0,10)):'لا توجد')+'</div></div></div></div>'+
-    '<div class="card"><h2>نسخة احتياطية</h2><div class="muted small">اضغط الزر، سيتم تنزيل ملف صغير باسم «نسخة-عيادة-...json». احفظه في ملفات الهاتف أو أرسله لنفسك على واتساب.</div>'+
-    '<button class="btn primary wide" style="margin-top:10px" data-act="export">تنزيل نسخة احتياطية</button></div>'+
-    '<div class="card"><h2>استعادة نسخة</h2><div class="muted small">على الهاتف الجديد: افتح التطبيق، ثم اضغط الزر واختر ملف النسخة. سيتم استرجاع كل المرضى والمدفوعات.</div>'+
+  var st=backupState(), pre=preRestore();
+  var h='<h2 class="vtitle">بياناتي والنسخ الاحتياطي</h2>';
+  h+='<div class="card"><h2>البيانات محفوظة على هذا الهاتف فقط</h2>'+
+    '<div class="muted small">كل بيانات المرضى محفوظة داخل التطبيق على هذا الهاتف. لا يوجد حساب ولا إنترنت ولا يُرسل أي شيء لأي جهة.</div>'+
+    '<div class="sums" style="margin-top:12px">'+
+    '<div class="sum"><div class="lb">عدد المرضى</div><div class="vl">'+db.patients.length+'</div></div>'+
+    '<div class="sum"><div class="lb">عدد الدفعات</div><div class="vl">'+payCount()+'</div></div>'+
+    '<div class="sum'+(st.need?' due':' paid')+'"><div class="lb">آخر نسخة</div><div class="vl" style="font-size:12px">'+esc(backupAgeLabel())+'</div></div>'+
+    '</div>'+
+    (st.need?'<div class="tiny" style="margin-top:10px;color:var(--warn);font-weight:700">'+esc(st.msg)+'</div>':'')+
+    '</div>';
+  h+='<div class="card"><h2>نسخة احتياطية الآن</h2>'+
+    '<div class="muted small">اضغط الزر فيُحفظ ملف صغير في مجلد «التنزيلات»، اسمه يبدأ بـ«نسخة-عيادة» ثم اسم الطبيب وتاريخ اليوم. احفظه في ملفات الهاتف أو أرسله لنفسك على واتساب. ضغطة واحدة تكفي.</div>'+
+    '<button class="btn primary wide" style="margin-top:10px" data-act="export">تنزيل نسخة احتياطية</button></div>';
+  h+='<div class="card"><h2>استعادة نسخة</h2>'+
+    '<div class="muted small">على هاتف جديد أو بعد حذف البيانات: اضغط الزر واختر ملف النسخة. قبل الاستبدال يظهر تأكيد يوضح عدد المرضى في الملف وعددهم على الهاتف.</div>'+
     '<button class="btn ghost wide" style="margin-top:10px" data-act="import">اختيار ملف النسخة</button>'+
     '<input id="importFile" type="file" accept=".json,application/json" style="display:none">'+
-    '<div class="tiny muted" style="margin-top:8px">تنبيه: الاستعادة تستبدل البيانات الموجودة حاليًا على الهاتف.</div></div>';
+    '<div class="tiny muted" style="margin-top:8px">الاستعادة تستبدل بيانات هذا الهاتف ببيانات الملف. تُحفظ نسخة داخلية من البيانات الحالية قبل الاستبدال، ويمكن التراجع عنها في الأسفل.</div></div>';
+  if(pre){
+    h+='<div class="card"><h2>التراجع عن آخر استعادة</h2>'+
+      '<div class="muted small">تمت استعادة نسخة بتاريخ '+esc(fmtDate(String(pre.at||'').slice(0,10)))+'. البيانات التي كانت على الهاتف قبلها محفوظة: '+((pre.patients||[]).length)+' مريض.</div>'+
+      '<button class="btn danger wide" style="margin-top:10px" data-act="undo-restore">إرجاع البيانات التي كانت قبل الاستعادة</button></div>';
+  }
+  h+=viewLockCard();
+  h+='<div class="card"><h2>عن التطبيق</h2><div class="muted small">الإصدار '+APPVER+' · يعمل بدون إنترنت · البيانات على الجهاز فقط.</div>'+
+    (BRAND.design?'<div class="lic">'+esc(BRAND.design)+'</div>':'')+
+    (BRAND.license?'<div class="licn">'+esc(BRAND.license)+'</div>':'')+
+    '</div>';
+  return h;
 }
 
-/* ---------- backup ---------- */
+/* ---------- backup / restore ---------- */
+function payCount(list){var l=list||db.patients;return l.reduce(function(s,p){return s+((p.payments||[]).length);},0);}
+function daysAr(n){if(n===1)return 'يوم واحد';if(n===2)return 'يومان';if(n>=3&&n<=10)return n+' أيام';return n+' يومًا';}
+function backupState(){
+  var lb=lastBackup(), n=db.patients.length, days=null;
+  if(lb){var t=new Date(lb).getTime(); if(isFinite(t))days=Math.floor((Date.now()-t)/86400000);}
+  if(!n)return {need:false,last:lb,days:days,msg:''};
+  if(!lb)return {need:true,last:'',days:null,msg:'لم تأخذ نسخة احتياطية من بيانات المرضى بعد.'};
+  if(days===null)return {need:true,last:lb,days:null,msg:'تعذّر تحديد تاريخ آخر نسخة احتياطية.'};
+  if(days>=7)return {need:true,last:lb,days:days,msg:'مرّ '+daysAr(days)+' بلا نسخة احتياطية من بيانات المرضى.'};
+  return {need:false,last:lb,days:days,msg:''};
+}
+function backupAgeLabel(){
+  var st=backupState();
+  if(!st.last)return 'لا توجد';
+  if(st.days===null)return fmtDate(String(st.last).slice(0,10));
+  if(st.days<=0)return 'اليوم';
+  if(st.days===1)return 'أمس';
+  return 'قبل '+daysAr(st.days);
+}
+function reminderBanner(){
+  var st=backupState();
+  if(!st.need||state.snooze)return '';
+  return '<div class="reminder">'+
+    '<div class="rm-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9.5v4M12 17h.01"/><path d="M10.3 4.1 2.6 17.5a1.9 1.9 0 0 0 1.7 2.9h15.4a1.9 1.9 0 0 0 1.7-2.9L13.7 4.1a1.9 1.9 0 0 0-3.4 0z"/></svg></div>'+
+    '<div class="rm-tx"><b>نسخة احتياطية</b><div>'+esc(st.msg)+'</div></div>'+
+    '<div class="rm-act"><button class="btn sm primary" data-act="export">نسخة الآن</button><button class="btn sm ghost" data-act="snooze">لاحقًا</button></div>'+
+    '</div>';
+}
+function preRestore(){
+  try{
+    var raw=localStorage.getItem(PREKEY);
+    if(!raw)return null;
+    var o=JSON.parse(raw);
+    if(o&&Object.prototype.toString.call(o.patients)==='[object Array]')return o;
+  }catch(e){}
+  return null;
+}
+function savePreRestore(){try{localStorage.setItem(PREKEY,JSON.stringify({at:nowISO(),patients:db.patients}));}catch(e){}}
+function clearPreRestore(){try{localStorage.removeItem(PREKEY);}catch(e){}}
+
+function backupFileName(){
+  var n=String(BRAND.name||'').replace(/^د\.?\s*/,'').replace(/[\\/:*?"<>|]/g,'').trim().replace(/\s+/g,'-');
+  return 'نسخة-عيادة-'+(n?n+'-':'')+todayISO()+'.json';
+}
 function exportJson(){
-  var data={app:'khaled-clinic',version:1,exportedAt:nowISO(),patients:db.patients};
+  var data={app:'khaled-clinic',version:2,exportedAt:nowISO(),patients:db.patients};
+  var name=backupFileName();
   var blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
   var url=URL.createObjectURL(blob);
   var a=document.createElement('a');
-  a.href=url; a.download='khaled-clinic-backup-'+todayISO()+'.json';
+  a.href=url; a.download=name;
   document.body.appendChild(a); a.click();
   setTimeout(function(){URL.revokeObjectURL(url);if(a.parentNode)a.parentNode.removeChild(a);},2000);
   try{localStorage.setItem(LBKEY,nowISO());}catch(e){}
-  setTimeout(render,800);
+  toast('تم حفظ النسخة: '+name);
+  setTimeout(render,600);
 }
 function importJson(file){
   var r=new FileReader();
@@ -574,13 +773,174 @@ function importJson(file){
         return p;
       });
       if(!ok.length)throw new Error('لا يوجد مرضى في الملف');
-      if(!confirm('سيتم استبدال بيانات هذا الهاتف ('+db.patients.length+' مريض) ببيانات النسخة ('+ok.length+' مريض).\nهل تريد المتابعة؟'))return;
+      var when=d.exportedAt?(' بتاريخ '+fmtDate(String(d.exportedAt).slice(0,10))):'';
+      var msg='استعادة نسخة'+when+'\n\n'+
+        'في الملف: '+ok.length+' مريض، و'+payCount(ok)+' دفعة.\n'+
+        'على الهاتف الآن: '+db.patients.length+' مريض، و'+payCount()+' دفعة.\n\n'+
+        'سيتم استبدال بيانات الهاتف ببيانات الملف.\nهل تريد المتابعة؟';
+      if(!confirm(msg))return;
+      savePreRestore();
       db={v:1,patients:ok};
       save(); state.q=''; render();
-      alert('تم استرجاع النسخة بنجاح: '+ok.length+' مريض.');
+      toast('تم استرجاع '+ok.length+' مريض');
     }catch(e){alert('تعذّر قراءة الملف: '+e.message);}
   };
   r.readAsText(file);
+}
+function undoRestore(){
+  var pre=preRestore();
+  if(!pre){alert('لا توجد بيانات محفوظة للتراجع.');return;}
+  var n=(pre.patients||[]).length;
+  if(!confirm('سيتم إرجاع البيانات التي كانت على الهاتف قبل آخر استعادة ('+n+' مريض)،\nواستبدال البيانات الحالية ('+db.patients.length+' مريض).\n\nهل تريد المتابعة؟'))return;
+  db={v:1,patients:pre.patients};
+  save(); clearPreRestore(); state.q=''; render();
+  toast('تم إرجاع البيانات السابقة');
+}
+
+/* ---------- lock (PIN) ---------- */
+var PIN_MIN=4,PIN_MAX=6;
+var pin={cfg:{on:false},mode:'unlock',buf:'',max:PIN_MAX,auto:false,err:'',tries:0,coolUntil:0,cb:null,cancelable:false,title:'',sub:''};
+var pinTimer=null, toastT=null, hiddenAt=0;
+
+function readLock(){
+  try{
+    var raw=localStorage.getItem(LOCKKEY);
+    if(!raw)return {on:false};
+    var o=JSON.parse(raw);
+    if(o&&o.on&&o.hash&&o.salt){
+      var len=Math.min(PIN_MAX,Math.max(PIN_MIN,+o.len||PIN_MIN));
+      return {on:true,salt:String(o.salt),hash:String(o.hash),len:len};
+    }
+  }catch(e){}
+  return {on:false};
+}
+function writeLock(o){try{localStorage.setItem(LOCKKEY,JSON.stringify(o));}catch(e){alert('تعذّر الحفظ على هذا الجهاز: '+e.message);}}
+function makeSalt(){
+  var s='',i;
+  for(i=0;i<10;i++)s+=Math.floor(Math.random()*36).toString(36);
+  return s+Date.now().toString(36);
+}
+function pinHash(v,salt){
+  var str=String(salt)+'#'+String(v)+'#'+String(salt);
+  function fnv(seed){
+    var h=seed>>>0,i;
+    for(i=0;i<str.length;i++){h^=str.charCodeAt(i);h=(h*16777619)>>>0;}
+    return h>>>0;
+  }
+  var a=2166136261,b=2147483647,i;
+  for(i=0;i<400;i++){a=fnv(a^i);b=fnv(b^((i*31+7)>>>0));}
+  function hx(n){return ('00000000'+n.toString(16)).slice(-8);}
+  return hx(a)+hx(b);
+}
+function isLocked(){var el=document.getElementById('pinLayer');return !!(el&&!el.hidden);}
+function pinPaint(){
+  var dots=document.getElementById('pinDots'),h='',i;
+  for(i=0;i<pin.max;i++)h+='<span class="pdot'+(i<pin.buf.length?' on':'')+'"></span>';
+  dots.innerHTML=h;
+  document.getElementById('pinTitle').textContent=pin.title;
+  document.getElementById('pinSub').textContent=pin.sub;
+  document.getElementById('pinErr').textContent=pin.err;
+  var ok=document.getElementById('pinOk');
+  ok.style.display=pin.auto?'none':'';
+  ok.disabled=pin.buf.length<PIN_MIN;
+  document.getElementById('pinCancel').style.display=pin.cancelable?'':'none';
+  var cool=pin.coolUntil-Date.now(), btns=document.getElementById('pinPad').querySelectorAll('button');
+  for(i=0;i<btns.length;i++){
+    if(btns[i].getAttribute('data-pin')!=='none')btns[i].disabled=cool>0;
+  }
+}
+function pinPrompt(o){
+  pin.mode=o.mode||'unlock';
+  pin.title=o.title||''; pin.sub=o.sub||'';
+  pin.max=o.max||PIN_MAX; pin.auto=!!o.auto;
+  pin.cb=o.onSubmit||null; pin.cancelable=!!o.cancelable;
+  pin.buf=''; pin.err='';
+  document.getElementById('pinLayer').hidden=false;
+  document.body.classList.add('locked');
+  pinPaint(); pinTick();
+}
+function pinClose(){
+  var el=document.getElementById('pinLayer');
+  if(el)el.hidden=true;
+  document.body.classList.remove('locked');
+  pin.cb=null; pin.buf=''; pin.err=''; pin.coolUntil=0;
+  if(pinTimer){clearTimeout(pinTimer);pinTimer=null;}
+}
+function pinShake(){
+  var e=document.getElementById('pinErr');
+  e.classList.remove('shake');
+  void e.offsetWidth;
+  e.classList.add('shake');
+}
+function pinTick(){
+  if(pinTimer){clearTimeout(pinTimer);pinTimer=null;}
+  if(!isLocked())return;
+  var left=pin.coolUntil-Date.now();
+  if(left>0){
+    document.getElementById('pinSub').textContent='محاولات كثيرة. انتظر '+Math.ceil(left/1000)+' ثانية.';
+    pinTimer=setTimeout(pinTick,400);
+  }else{
+    document.getElementById('pinSub').textContent=pin.sub;
+    pinPaint();
+  }
+}
+function pinPress(k){
+  if(!isLocked()||pin.coolUntil>Date.now())return;
+  if(k==='del'){pin.buf=pin.buf.slice(0,-1);pin.err='';pinPaint();return;}
+  if(k==='none')return;
+  if(pin.buf.length>=pin.max)return;
+  pin.buf+=k; pin.err=''; pinPaint();
+  if(pin.auto&&pin.buf.length===pin.max)pinSubmit();
+}
+function pinSubmit(){
+  if(!isLocked()||pin.coolUntil>Date.now())return;
+  if(pin.buf.length<PIN_MIN)return;
+  var res=pin.cb?pin.cb(pin.buf):null;
+  if(typeof res==='string'){
+    pin.buf=''; pin.err=res;
+    if(pin.tries>=3)pin.coolUntil=Date.now()+Math.min(30000,5000*pin.tries);
+    pinPaint(); pinShake(); pinTick();
+  }
+}
+function lockNow(){
+  if(!pin.cfg.on)return;
+  pinPrompt({mode:'unlock',title:'التطبيق مقفل',sub:'أدخل الرقم السري للمتابعة',max:pin.cfg.len,auto:true,cancelable:false,
+    onSubmit:function(v){
+      if(pinHash(v,pin.cfg.salt)===pin.cfg.hash){
+        pin.tries=0; pinClose(); render(); return null;
+      }
+      pin.tries++;
+      return 'الرقم غير صحيح. حاول مرة أخرى.';
+    }});
+}
+function settingsEnableLock(notice){
+  pinPrompt({mode:'set',title:'تفعيل القفل',sub:notice||'اختر رقمًا سريًا من 4 إلى 6 أرقام',max:PIN_MAX,auto:false,cancelable:true,
+    onSubmit:function(first){
+      pinPrompt({mode:'set',title:'تأكيد الرقم',sub:'أعد إدخال الرقم نفسه',max:first.length,auto:true,cancelable:true,
+        onSubmit:function(second){
+          if(second!==first){settingsEnableLock('الرقمان غير متطابقين. ابدأ من جديد.');return null;}
+          var salt=makeSalt();
+          pin.cfg={on:true,salt:salt,hash:pinHash(first,salt),len:first.length};
+          writeLock(pin.cfg);
+          pin.tries=0; pinClose(); render(); toast('تم تفعيل قفل التطبيق');
+          return null;
+        }});
+      return null;
+    }});
+}
+function settingsAskPin(title,sub,onOk){
+  pinPrompt({mode:'unlock',title:title,sub:sub,max:pin.cfg.len,auto:true,cancelable:true,
+    onSubmit:function(v){
+      if(pinHash(v,pin.cfg.salt)!==pin.cfg.hash)return 'الرقم غير صحيح.';
+      pin.tries=0; onOk(); return null;
+    }});
+}
+function toast(msg){
+  var t=document.getElementById('toast');
+  if(!t)return;
+  t.textContent=msg; t.classList.add('on');
+  if(toastT)clearTimeout(toastT);
+  toastT=setTimeout(function(){t.classList.remove('on');},2800);
 }
 
 /* ---------- events ---------- */
@@ -644,6 +1004,9 @@ document.addEventListener('click',function(e){
   }
   if(act==='export'){exportJson();return;}
   if(act==='import'){var el=document.getElementById('importFile');if(el)el.click();return;}
+  if(act==='snooze'){state.snooze=true;render();return;}
+  if(act==='undo-restore'){undoRestore();return;}
+  if(act==='lock-change'){settingsAskPin('تغيير الرقم السري','أدخل الرقم السري الحالي',function(){settingsEnableLock('اختر الرقم السري الجديد');});return;}
 });
 document.addEventListener('input',function(e){
   if(e.target.id==='q'){
@@ -661,6 +1024,15 @@ document.addEventListener('change',function(e){
   }
   if(e.target.id==='importFile'&&e.target.files&&e.target.files[0]){
     importJson(e.target.files[0]); e.target.value='';
+    return;
+  }
+  if(e.target.id==='lockToggle'){
+    if(e.target.checked&&!pin.cfg.on){settingsEnableLock();}
+    else if(!e.target.checked&&pin.cfg.on){
+      settingsAskPin('إيقاف القفل','أدخل الرقم السري الحالي لإيقاف القفل',function(){
+        pin.cfg={on:false}; writeLock({on:false}); pinClose(); render(); toast('تم إيقاف القفل');
+      });
+    }else{render();}
   }
 });
 function selectedMonth(){
@@ -670,10 +1042,40 @@ function selectedMonth(){
   return y+'-'+('0'+m).slice(-2);
 }
 
+/* ---------- pin pad events ---------- */
+document.addEventListener('click',function(e){
+  var t=e.target;
+  if(!t||!t.closest)return;
+  var k=t.closest('[data-pin]');
+  if(k&&isLocked()){pinPress(k.getAttribute('data-pin'));return;}
+  if(t.id==='pinOk'&&isLocked()){pinSubmit();return;}
+  if(t.id==='pinCancel'&&isLocked()&&pin.cancelable){pinClose();render();return;}
+});
+document.addEventListener('keydown',function(e){
+  if(!isLocked())return;
+  if(/^[0-9]$/.test(e.key)){pinPress(e.key);e.preventDefault();return;}
+  if(e.key==='Backspace'){pinPress('del');e.preventDefault();return;}
+  if(e.key==='Enter'){pinSubmit();e.preventDefault();return;}
+  if(e.key==='Escape'&&pin.cancelable){pinClose();render();}
+});
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden){hiddenAt=Date.now();return;}
+  if(pin.cfg.on&&hiddenAt&&(Date.now()-hiddenAt)>120000&&!isLocked())lockNow();
+});
+
 /* ---------- init ---------- */
 load();
+pin.cfg=readLock();
 document.getElementById('brandMark').innerHTML=TOOTH;
+document.getElementById('pinMark').innerHTML=TOOTH;
+document.title=BRAND.appTitle;
+document.getElementById('brandName').innerHTML=esc(BRAND.name)+(BRAND.role?' <span>— '+esc(BRAND.role)+'</span>':'');
+var bcr=document.getElementById('brandCredit');
+bcr.textContent=BRAND.dedication||'';
+bcr.style.display=BRAND.dedication?'':'none';
+document.getElementById('pinFoot').textContent='عيادة '+BRAND.name+' — البيانات على هذا الجهاز فقط';
 window.addEventListener('hashchange',render);
+if(pin.cfg.on)lockNow();
 render();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(function(){});}
 })();
