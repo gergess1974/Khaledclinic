@@ -230,6 +230,29 @@ body.locked .app-head,body.locked .nav,body.locked .wrap.screen,body.locked .fab
 .pinfoot{font-size:11.5px;color:var(--muted);margin-top:14px}
 .lic{margin-top:10px;padding-top:9px;border-top:1px solid var(--line);font-size:12px;line-height:1.55;color:#41595e;font-weight:600}
 .licn{margin-top:5px;font-size:11.5px;line-height:1.55;color:var(--muted)}
+/* ===== التاريخ المرضي ===== */
+.medcard{background:#fff;border-radius:14px;box-shadow:var(--sh);padding:12px 13px;margin:0 0 12px;border:1px solid var(--line)}
+.medcard.on{background:#fffaf3;border-color:#f3ddc4}
+.medtitle{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:700}
+.medcard.on .medtitle{color:var(--warn)}
+.medtitle svg{width:17px;height:17px;flex:0 0 auto}
+.medrows{margin-top:9px;display:flex;flex-direction:column;gap:6px}
+.medrow{font-size:13px;color:#41595e;display:flex;gap:7px;line-height:1.5}
+.medrow b{font-weight:600;color:var(--muted);flex:0 0 auto;min-width:76px}
+.medrow span{word-break:break-word}
+.mednone{font-size:12px;color:var(--muted);margin-top:7px;line-height:1.5}
+.mflag{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;color:var(--warn);background:#fdf0e6;border-radius:999px;padding:1px 7px;margin-top:5px}
+.mflag svg{width:11px;height:11px}
+.medsec{border-top:1px solid var(--line);margin-top:12px;padding-top:11px}
+.medsec .medhead{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:700;color:#3b5257;margin-bottom:4px}
+.medsec .medhead svg{width:16px;height:16px;color:var(--teal);flex:0 0 auto}
+.medsec .opt{font-size:10.5px;font-weight:600;color:var(--muted);background:#eef2f2;border-radius:999px;padding:1px 7px}
+.chks{display:flex;flex-wrap:wrap;gap:7px}
+.chk{position:relative;display:inline-flex}
+.chk input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.chk span{display:inline-flex;align-items:center;font-size:13px;font-weight:600;color:#41595e;background:#fbfcfc;border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-height:36px}
+.chk input:checked+span{background:var(--teal);border-color:var(--teal);color:#fff}
+.chk input:focus-visible+span{box-shadow:0 0 0 3px rgba(15,118,110,.2)}
 /* ===== toast ===== */
 .toast{
   position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));
@@ -282,6 +305,7 @@ body.locked .app-head,body.locked .nav,body.locked .wrap.screen,body.locked .fab
 }
 @media print{
   .vitem{box-shadow:none;border:1px solid #ddd;break-inside:avoid}
+  .medcard{box-shadow:none;border:1px solid #ccc;background:#fff;break-inside:avoid}
 }
 </style>
 </head>
@@ -366,7 +390,7 @@ var KEY='khaled_clinic_v1';
 var LBKEY='khaled_clinic_lastbackup';
 var LOCKKEY='khaled_clinic_lock';
 var PREKEY='khaled_clinic_prerestore';
-var APPVER='3.0';
+var APPVER='3.1';
 var TOOTH='<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" d="M50 12c-13.8 0-25 7.6-25 20.5 0 6.6 2.7 11.9 4.9 17.2 2.4 5.7 3.4 11.6 4.3 17.9.7 4.8 1.6 12.4 5.4 12.4 4.4 0 3.1-13.5 10.4-13.5s6 13.5 10.4 13.5c3.8 0 4.7-7.6 5.4-12.4.9-6.3 1.9-12.2 4.3-17.9C74.3 44.4 77 39.1 77 32.5 77 19.6 63.8 12 50 12z"/></svg>';
 var MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 var db={v:3,patients:[]};
@@ -457,6 +481,72 @@ function monthLabel(m){var p=String(m||'').split('-');if(p.length<2)return m;ret
 function uid(pre){return pre+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 function findPatient(id){for(var i=0;i<db.patients.length;i++){if(db.patients[i].id===id)return db.patients[i];}return null;}
 function findVisit(p,vid){var vs=visitsOf(p);for(var i=0;i<vs.length;i++){if(vs[i].id===vid)return vs[i];}return null;}
+
+/* ---------- التاريخ المرضي ----------
+   إضافة تراكمية: تُحفظ في حقل med داخل ملف المريض.
+   المرضى القدامى لا يحملونه، ويُقرأ كفراغ بلا أي خطأ.
+   لا علاقة له بأي حساب للمبالغ أو المتبقي. */
+var MED_CHRONIC=[{k:'bp',t:'ضغط'},{k:'sugar',t:'سكر'},{k:'heart',t:'قلب'},{k:'organ',t:'كبد أو كلى'},{k:'bleed',t:'سيولة الدم'},{k:'preg',t:'حمل أو رضاعة'}];
+var IC_MED='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4 5 6v5.6c0 4 3 7.6 7 9 4-1.4 7-5 7-9V6z"/><path d="M12 8.5v6M9 11.5h6"/></svg>';
+function medLabel(k){for(var i=0;i<MED_CHRONIC.length;i++){if(MED_CHRONIC[i].k===k)return MED_CHRONIC[i].t;}return '';}
+function medOf(p){
+  var m=(p&&p.med&&typeof p.med==='object')?p.med:{};
+  var c=[];
+  if(isArr(m.chronic)){m.chronic.forEach(function(k){var t=medLabel(k);if(t&&c.indexOf(t)<0)c.push(t);});}
+  return {chronic:c,
+    allergy:String(m.allergy==null?'':m.allergy).trim(),
+    meds:String(m.meds==null?'':m.meds).trim(),
+    note:String(m.note==null?'':m.note).trim()};
+}
+function hasMed(p){var m=medOf(p);return !!(m.chronic.length||m.allergy||m.meds||m.note);}
+function medSummary(p){
+  var m=medOf(p),out=[];
+  if(m.chronic.length)out.push(m.chronic.join('، '));
+  if(m.allergy)out.push('حساسية: '+m.allergy);
+  if(m.meds)out.push('أدوية: '+m.meds);
+  return out.join(' · ');
+}
+function medCard(p){
+  var m=medOf(p),on=hasMed(p);
+  var h='<div class="medcard'+(on?' on':'')+'">'+
+    '<div class="between"><div class="medtitle">'+IC_MED+'التاريخ المرضي</div>'+
+    '<a class="btn sm ghost" href="#/edit/'+esc(p.id)+'">'+(on?'تعديل':'إضافة')+'</a></div>';
+  if(!on)return h+'<div class="mednone">لم يُسجَّل شيء بعد. اضغط «إضافة» لتسجيل ضغط أو سكر أو حساسية دواء أو أدوية مستمرة.</div></div>';
+  h+='<div class="medrows">';
+  if(m.chronic.length)h+='<div class="medrow"><b>أمراض مزمنة</b><span>'+esc(m.chronic.join('، '))+'</span></div>';
+  if(m.allergy)h+='<div class="medrow"><b>حساسية أدوية</b><span>'+esc(m.allergy)+'</span></div>';
+  if(m.meds)h+='<div class="medrow"><b>أدوية مستمرة</b><span>'+esc(m.meds)+'</span></div>';
+  if(m.note)h+='<div class="medrow"><b>ملاحظة</b><span>'+esc(m.note)+'</span></div>';
+  h+='</div></div>';
+  return h;
+}
+function medForm(p){
+  var m=medOf(p);
+  return '<div class="medsec">'+
+    '<div class="medhead">'+IC_MED+'التاريخ المرضي <span class="opt">اختياري</span></div>'+
+    '<div class="tiny muted" style="margin:0 0 9px">كل حقول هذا القسم اختيارية، ولا تدخل في حساب المبالغ أو المتبقي.</div>'+
+    '<div class="field"><label>أمراض مزمنة</label><div class="chks">'+
+      MED_CHRONIC.map(function(o){
+        var on=m.chronic.indexOf(o.t)>=0;
+        return '<label class="chk"><input type="checkbox" name="chronic" value="'+esc(o.k)+'"'+(on?' checked':'')+'><span>'+esc(o.t)+'</span></label>';
+      }).join('')+
+    '</div></div>'+
+    '<div class="field"><label>حساسية من أدوية</label><input name="allergy" type="text" value="'+esc(m.allergy)+'" placeholder="مثال: بنسلين" autocomplete="off"></div>'+
+    '<div class="field"><label>أدوية يتناولها باستمرار</label><input name="meds" type="text" value="'+esc(m.meds)+'" placeholder="مثال: أسبرين 81 مجم يوميًا" autocomplete="off"></div>'+
+    '<div class="field" style="margin-bottom:0"><label>ملاحظة طبية</label><textarea name="medNote" placeholder="أي شيء آخر يهم قبل العلاج">'+esc(m.note)+'</textarea></div>'+
+    '</div>';
+}
+/* يقرأ القسم من النموذج. يعيد null إن كان كله فارغًا (فلا يُحفظ حقل زائد في الملف) */
+function readMedForm(f){
+  var c=[],boxes=null;
+  try{boxes=f.querySelectorAll('input[name="chronic"]');}catch(e){boxes=null;}
+  if(boxes)for(var i=0;i<boxes.length;i++){if(boxes[i].checked)c.push(boxes[i].value);}
+  function g(n){var el=f.elements[n];return el?String(el.value==null?'':el.value).trim():'';}
+  var med={chronic:c,allergy:g('allergy'),meds:g('meds'),note:g('medNote')};
+  if(!c.length&&!med.allergy&&!med.meds&&!med.note)return null;
+  return med;
+}
+
 function waLink(phone){
   var digits=String(phone||'').replace(/[^\d]/g,'');
   if(!digits)return '';
@@ -558,7 +648,8 @@ function patientCard(p){
   var rem=remOf(p), n=visitCount(p), lv=lastVisit(p);
   return '<a class="pitem" href="#/patient/'+esc(p.id)+'">'+
     '<div class="between"><div class="pinfo"><div class="nm">'+esc(p.name)+'</div>'+
-    '<div class="meta">'+(lv?'آخر زيارة '+fmtDate(lv.date):'لا زيارات بعد')+(p.phone?' · '+esc(p.phone):'')+'</div></div>'+pillFor(p)+'</div>'+
+    '<div class="meta">'+(lv?'آخر زيارة '+fmtDate(lv.date):'لا زيارات بعد')+(p.phone?' · '+esc(p.phone):'')+'</div>'+
+    (hasMed(p)?'<div class="mflag">'+IC_MED+'تاريخ مرضي</div>':'')+'</div>'+pillFor(p)+'</div>'+
     '<div class="nums"><span>الزيارات <b>'+n+'</b></span><span>المتبقي <b>'+money0(rem)+'</b></span><span>الإجمالي <b>'+money0(totalOf(p))+'</b></span></div>'+
     '</a>';
 }
@@ -657,6 +748,7 @@ function viewPatient(id){
       '<a class="btn sm ghost" href="#/report/patient/'+esc(p.id)+'">تقرير المريض</a>'+
     '</div>'+
     '</div>';
+  h+=medCard(p);
   h+='<div class="visithead"><h2>سجل الزيارات</h2><span class="muted small">'+n+' زيارة</span></div>';
   if(!n)h+='<div class="empty">لا توجد زيارات بعد.<br>اضغط «زيارة جديدة» لتسجيل أول زيارة.</div>';
   else h+=sortedVisits(p).map(function(v){return visitCard(p,v);}).join('');
@@ -677,6 +769,7 @@ function viewForm(id){
       '<div class="field"><label>اسم المريض *</label><input name="name" type="text" value="'+esc(p.name)+'" required autocomplete="off"></div>'+
       '<div class="field"><label>رقم الموبايل</label><input name="phone" type="tel" inputmode="tel" value="'+esc(p.phone)+'" placeholder="01xxxxxxxxx" autocomplete="off"></div>'+
       '<div class="tiny muted" style="margin:-2px 0 10px">الزيارات وتواريخها ومبالغها لا تتأثر بتعديل الاسم أو الرقم.</div>'+
+      medForm(p)+
       '<div class="row" style="gap:8px;margin-top:4px">'+
       '<button class="btn primary" style="flex:1" type="submit">حفظ</button>'+
       '<a class="btn ghost" href="#/patient/'+esc(p.id)+'">إلغاء</a></div>'+
@@ -690,6 +783,7 @@ function viewForm(id){
     '<div class="field"><label>التشخيص / العمل المطلوب</label><textarea name="diagnosis" placeholder="مثال: حشو ضرس علوي أيمن + تنظيف"></textarea></div>'+
     '<div class="field"><label>الحساب الإجمالي (ج.م) *</label><input name="total" type="number" inputmode="decimal" step="0.01" min="0" value="" placeholder="0" required></div>'+
     '<div class="tiny muted" style="margin:-2px 0 10px">تُسجَّل هذه الزيارة الأولى في ملف المريض، وبعدها تضيف زيارات جديدة من ملفه بضغطة واحدة.</div>'+
+    medForm(null)+
     '<div class="row" style="gap:8px;margin-top:4px">'+
     '<button class="btn primary" style="flex:1" type="submit">حفظ</button>'+
     '<a class="btn ghost" href="#/">إلغاء</a></div>'+
@@ -816,6 +910,8 @@ function viewPatientReport(id){
     '<div class="pin">'+
       '<div class="kv"><b>الاسم</b><span>'+esc(p.name)+'</span></div>'+
       (p.phone?'<div class="kv"><b>الموبايل</b><span class="money">'+esc(p.phone)+'</span></div>':'')+
+      (hasMed(p)?'<div class="kv"><b>التاريخ المرضي</b><span>'+esc(medSummary(p))+'</span></div>':'')+
+      (medOf(p).note?'<div class="kv"><b>ملاحظة طبية</b><span>'+esc(medOf(p).note)+'</span></div>':'')+
       '<div class="kv"><b>عدد الزيارات</b><span>'+asc.length+'</span></div>'+
       '<div class="kv"><b>أول زيارة</b><span>'+(asc.length?fmtDate(asc[0].date):'—')+'</span></div>'+
       '<div class="kv"><b>آخر زيارة</b><span>'+(asc.length?fmtDate(asc[asc.length-1].date):'—')+'</span></div>'+
@@ -1180,9 +1276,14 @@ document.addEventListener('submit',function(e){
     var name=f.elements['name'].value.trim();
     var phone=f.elements['phone'].value.trim();
     if(!name){alert('اكتب اسم المريض');return;}
+    var medNew=readMedForm(f);
     if(id){
       var p=findPatient(id);
-      if(p){p.name=name;p.phone=phone;save();location.hash='#/patient/'+id;}
+      if(p){
+        p.name=name;p.phone=phone;
+        if(medNew)p.med=medNew; else delete p.med;
+        save();location.hash='#/patient/'+id;
+      }
       return;
     }
     var vd=f.elements['visitDate'].value||todayISO();
@@ -1191,6 +1292,7 @@ document.addEventListener('submit',function(e){
     if(rawTotal===''){alert('اكتب الحساب الإجمالي');return;}
     var np={id:uid('p_'),name:name,phone:phone,createdAt:nowISO(),
       visits:[{id:uid('v_'),date:vd,diagnosis:diag,total:num(rawTotal),createdAt:nowISO(),payments:[]}]};
+    if(medNew)np.med=medNew;
     db.patients.push(np); save(); location.hash='#/patient/'+np.id;
     return;
   }
